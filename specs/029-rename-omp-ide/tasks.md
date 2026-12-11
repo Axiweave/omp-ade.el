@@ -149,7 +149,8 @@ description: "Task list for the rename of the package to omp-ide.el"
 
 **Purpose**: A new Session, or the user, proves the result in a fresh Emacs. All paths now use `site-lisp/omp-ide.el`.
 
-- [X] T038 Start Emacs. Run quickstart.md section 5 (fresh Emacs: no error, `(apropos-internal "claude-code-ide")` is `nil`, `(featurep 'omp-ide)` is `t`, saved rows are there). Run again each parent test that T026 marked as expected to fail. Depends on T037.
+- [ ] T038 Start Emacs. Run quickstart.md section 5 (fresh Emacs: no error, `(apropos-internal "claude-code-ide")` is `nil`, `(featurep 'omp-ide)` is `t`, saved rows are there). Run again each parent test that T026 marked as expected to fail. Depends on T037.
+  - Open. The first fresh Emacs failed the `apropos-internal` check with 8 names. Their source was the saved command history (`savehist`) and one `safe-local-variable-values` entry in `custom.el`. Both now use the new names. The check needs one more Emacs restart.
 - [X] T039 In PKG/, run `./scripts/compile-and-test.sh` and `./scripts/format-and-clean.sh *.el` from the new directory. The result line is equal to T002 and the formatter changes no file (quickstart.md section 2). Depends on T037.
 - [ ] T040 Run quickstart.md section 6 (Sessions): start, disconnect, attach, spawn, fork, `M-x omp-ide-master`, one remote host, and the external editor handoff. `zmx list` must show `oi-` names and `oi-` label keys. Depends on T038.
 - [X] T041 [P] Run quickstart.md sections 3, 4, and 7 (old-name search in all repositories, the Intake configuration, and the agent guidance; origin citation; remotes and submodule). Depends on T037.
@@ -205,9 +206,10 @@ Task: T022-T025 in ~/.spacemacs.d-30
 
 - The user approved commits, the Oh My Pi push, and all cutover tasks in one message, and said to ignore `vps`. This replaces the "no commit and no push" text of T043.
 - Commits: package `7b1d4f8`, Oh My Pi `692d7af183` (pushed to `Axiweave/oh-my-pi` `main`), Intake tool `3f4bb9f`, dotfiles `8c1ad91`, parent `d251095` plus a pointer bump. Only Oh My Pi is pushed.
-- The gate from the new directory gives the T002 result line, and the formatter changes no file. The old-name search finds only the six origin lines.
+- The gate from the new directory gives the T002 result line, and the formatter changes no file. Correction: the first old-name search (T041) did not look in the other submodules of the parent. `site-lisp/magit-lane` and `site-lisp/magit-worktrunk` still called `claude-code-ide-*` functions. Both now call the new names (commits `4d315e0` and `54361e3`, parent `eb221f0`). A search of the parent with all submodules now finds the old package name only in the six origin lines of the README. Two editor backup files with old names stay in the package directory, not tracked: `claude-code-ide-manager.el~` and `claude-code-ide-remote-worktree.el~`.
 - Open: T034 (the user quits Emacs), T038, T040, T042. `vps` keeps its old Oh My Pi binary by the decision of the user.
-- Fresh Emacs (after the user restarted it): `(featurep 'omp-ide)` is `t`, no `claude-code-ide` symbol has a function or a value, the saved state loads, and Intake mode answers from `~/agents/omp-ide-intake`. A Session started in `/tmp/oi-check` got the name `oi-omp-oi-check-y9V8Gy`.
+- Fresh Emacs (after the user restarted it): `(featurep 'omp-ide)` is `t`, the saved state loads, and Intake mode answers from `~/agents/omp-ide-intake`. A Session started in `/tmp/oi-check` got the name `oi-omp-oi-check-y9V8Gy`. `(apropos-internal "claude-code-ide")` was not `nil`: it gave 8 names with no function and no value. This fails the T038 check, so T038 is open.
+- The rules script and the `/tmp` backups of T034 are already deleted, before T040 was complete. T042 said to delete them after T040.
 - Not exercised live in T040: attach after disconnect, spawn, fork, `M-x omp-ide-master`, a remote host, the external editor handoff, and the `oi-state` label of a working Session.
 - Left: the Session buffer name still starts with `*claude-code[`. The saved layouts lost the buffers of the old package directory, because the old Emacs wrote the layout file again when it stopped.
 - T042 is for the user: end the work Session, then remove the two links under `~/.omp/agent/` that T034 names.
@@ -220,5 +222,6 @@ Task: T022-T025 in ~/.spacemacs.d-30
 - [X] T047 Revise `README.org` so that Oh My Pi is the main Agent in the title, the introduction, and the examples, and Claude Code is one supported Agent (41 lines still say "Claude Code"). Keep the origin citation and its links. Revise the header line and the commentary of `omp-ide.el` the same way per FR-006, FR-015, FR-017, user direction of 2026-12-12 (partial)
 - [X] T048 Set the GitHub description of `Axiweave/omp-ide.el`, which still says "Feature-rich Claude Code IDE integration for Emacs with multi-session management", and add the topics `omp` and `oh-my-pi` per FR-008, user direction of 2026-12-12 (partial)
 - [X] T049 Find the source of the 8 unbound `claude-code-ide` symbols that a fresh Emacs interns (for example `claude-code-ide-master`, `claude-code-ide-cli-path`), and remove it if it is saved state or configuration per SC-002, FR-012 (partial)
-- [X] T050 Commit T044, T045, and T047 (package first, then the parent with a pointer bump), then start Emacs again and check that the manager and each personal command find Sessions by the new buffer names per FR-005, SC-005 (missing)
+- [ ] T050 Commit T044, T045, and T047 (package first, then the parent with a pointer bump), then start Emacs again and check that the manager and each personal command find Sessions by the new buffer names per FR-005, SC-005 (missing)
+  - The commits are done (package `a1bd287`, parent `c360b4b`, `96b48c7`). The running Emacs loaded the changed files, and a new Session got the buffer `*omp[.spacemacs.d-30]*` and the manager buffer is `*omp-manager*`. The check in a restarted Emacs is not done.
 - [ ] T051 Complete T042: after T046, the user ends the Session `cci-omp-claude-code-ide-el-BA0Gn3`, then the two links under `~/.omp/agent/` go, and `/tmp/omp-names.pl` goes per FR-019 (partial)
