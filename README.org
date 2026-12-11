@@ -642,6 +642,7 @@ Each row reserves a left gutter so the session names stay aligned whether or not
 - State highlighting applies only to non-current rows
 - The current session keeps =claude-code-ide-manager-current-session-face= even when it is idle
 - A row shows =◆= after its slot label (=1◆=) and a violet name (=claude-code-ide-manager-master-face=) for the Master Session and for an Oh My Pi Session in master mode (=/master=); see [[file:docs/zmx.org][the zmx guide]]
+- In the grouped view, a Session in master mode comes first in its Project group; set =claude-code-ide-manager-master-first= to nil to keep the normal order
 
 #+begin_example
 🔔 project-a

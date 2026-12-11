@@ -980,6 +980,123 @@ them."
               (funcall (cdr case))
               (should (equal before (mapcar #'claude-code-ide-manager-item-order-key items))))))))))
 
+(ert-deftest claude-code-ide-test-manager-master-first-in-group ()
+  "With the option on, each group lists its marked rows first.
+The result is the option-off order with each group split, in order,
+into marked rows and then the other rows.  The flat view ignores the
+option.  Cases mix marks, Master Sessions, pins, and manual order keys."
+  (claude-code-ide-tests--with-grouped-state
+    (let ((scope '(:type global))
+          (claude-code-ide-manager-sort-by 'name)
+          (claude-code-ide-manager-sort-reverse nil)
+          (seed "master-first-20261114"))
+      (random seed)
+      (cl-labels ((order (items view option)
+                    (let ((claude-code-ide-manager-master-first option))
+                      (claude-code-ide-manager--sorted-items items nil scope view)))
+                  (split (ordered)
+                    (let (groups)
+                      (dolist (item ordered)
+                        (let ((key (claude-code-ide-manager--group-key item)))
+                          (if (and groups (equal (caar groups) key))
+                              (push item (cdar groups))
+                            (push (list key item) groups))))
+                      (mapcan (lambda (group)
+                                (let ((rows (reverse (cdr group))))
+                                  (append (seq-filter #'claude-code-ide-manager--item-marked-p rows)
+                                          (seq-remove #'claude-code-ide-manager--item-marked-p rows))))
+                              (nreverse groups)))))
+        (dotimes (case 200)
+          (let ((items (claude-code-ide-tests--grouped-order-items)))
+            (dolist (item items)
+              (setf (claude-code-ide-manager-item-master-mode item) (zerop (random 2))
+                    (claude-code-ide-manager-item-master item) (zerop (random 8))
+                    (claude-code-ide-manager-item-pinned item) (zerop (random 3))
+                    (claude-code-ide-manager-item-order-key item)
+                    (and (zerop (random 2)) (1+ (random 6)))))
+            (claude-code-ide-manager--set-scope-state-entry
+             scope (list :view 'grouped :items items))
+            (ert-info ((format "seed %s case %d: %S" seed case
+                               (mapcar (lambda (item)
+                                         (list (claude-code-ide-manager-item-session-key item)
+                                               (claude-code-ide-manager-item-master item)
+                                               (claude-code-ide-manager-item-master-mode item)
+                                               (claude-code-ide-manager-item-pinned item)
+                                               (claude-code-ide-manager-item-order-key item)))
+                                       items)))
+              (should (equal (order items 'grouped t)
+                             (split (order items 'grouped nil))))
+              (should (equal (order items 'flat t) (order items 'flat nil))))))))))
+
+(ert-deftest claude-code-ide-test-manager-master-first-moves-keep-mark-boundary ()
+  "Moves never cross the mark boundary of a group while the option is on.
+For each row and direction, an editor move and a sidebar neighbor
+lookup succeed only toward a row of the same group and the same mark.
+The editor refuses an edited order with an unmarked row above a marked
+row, unless the option is off."
+  (claude-code-ide-tests--with-grouped-order-editor
+    (dolist (item items)
+      (setf (claude-code-ide-manager-item-master-mode item)
+            (and (member (claude-code-ide-manager-item-session-key item) '("a3" "b1")) t)))
+    (claude-code-ide-manager--pin-order-resync)
+    (let ((groups (plist-get claude-code-ide-manager--pin-order-grouping :groups))
+          (marked (lambda (key) (and (member key '("a3" "b1")) t)))
+          (opening (claude-code-ide-manager--validate-pin-order-editor)))
+      (should (equal opening '("a3" "a2" "a1" "b1" "b2" "b3")))
+      (cl-labels ((expected (order key direction same-group-p)
+                    ;; ORDER with KEY swapped toward DIRECTION, or ORDER
+                    ;; itself when the neighbor is missing or across a boundary.
+                    (let* ((index (cl-position key order :test #'equal))
+                           (target (+ index direction))
+                           (neighbor (and (>= target 0) (nth target order))))
+                      (if (and neighbor (funcall same-group-p key neighbor)
+                               (eq (funcall marked key) (funcall marked neighbor)))
+                          (let ((after (copy-sequence order)))
+                            (cl-rotatef (nth index after) (nth target after))
+                            after)
+                        order))))
+        (dolist (key opening)
+          (dolist (direction '(-1 1))
+            (ert-info ((format "editor %s %d" key direction))
+              (claude-code-ide-manager--pin-order-resync)
+              (row key)
+              (claude-code-ide-manager--pin-order-move-row direction)
+              (should (equal (claude-code-ide-manager--validate-pin-order-editor)
+                             (expected opening key direction
+                                       (lambda (left right)
+                                         (equal (gethash left groups)
+                                                (gethash right groups)))))))))
+        (let ((sidebar (mapcar #'claude-code-ide-manager-item-session-key
+                               (claude-code-ide-manager--displayed-items scope)))
+              (group-of (lambda (key)
+                          (claude-code-ide-manager--group-key
+                           (cl-find key items :key #'claude-code-ide-manager-item-session-key
+                                    :test #'equal)))))
+          (dolist (key sidebar)
+            (dolist (direction '(-1 1))
+              (ert-info ((format "sidebar %s %d" key direction))
+                (let* ((after (expected sidebar key direction
+                                        (lambda (left right)
+                                          (equal (funcall group-of left)
+                                                 (funcall group-of right)))))
+                       (index (cl-position key sidebar :test #'equal)))
+                  (should (equal (when-let* ((neighbor (claude-code-ide-manager--neighbor-in-bucket
+                                                        scope key direction)))
+                                   (claude-code-ide-manager-item-session-key neighbor))
+                                 (and (not (eq after sidebar))
+                                      (nth (+ index direction) sidebar))))))))))
+      (claude-code-ide-manager--pin-order-resync)
+      (row "a2")
+      (let ((a2-start (line-beginning-position))
+            (a2-end (line-beginning-position 2)))
+        (row "a3")
+        (transpose-regions (line-beginning-position) (line-beginning-position 2)
+                           a2-start a2-end))
+      (should-error (claude-code-ide-manager--validate-pin-order-editor) :type 'user-error)
+      (let ((claude-code-ide-manager-master-first nil))
+        (should (equal (seq-take (claude-code-ide-manager--validate-pin-order-editor) 2)
+                       '("a2" "a3")))))))
+
 (defun claude-code-ide-tests--group-order-items ()
   "Return two local groups and one remote group for group-order tests."
   (cl-loop for (id host root) in '(("a1" nil "/work/alpha") ("a2" nil "/work/alpha")

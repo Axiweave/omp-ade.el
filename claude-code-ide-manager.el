@@ -359,6 +359,16 @@ rows of the same editor."
   :type 'boolean
   :group 'claude-code-ide-manager)
 
+(defcustom claude-code-ide-manager-master-first t
+  "Whether marked Sessions come first in their Project group.
+A marked Session shows the master mark; see
+`claude-code-ide-manager--item-marked-p'.  In the grouped view this
+rule comes before pins and manual order.  A sidebar move and a
+pin-order editor move keep each row on its side of the marked rows,
+and the editor refuses to apply an edited order that breaks the rule."
+  :type 'boolean
+  :group 'claude-code-ide-manager)
+
 (defcustom claude-code-ide-manager-auto-reattach t
   "Whether selecting a disconnected Session reattaches it.
 This covers local and remote zmx-backed rows.  A remote reattach first
@@ -2275,6 +2285,11 @@ IGNORE-PIN-ORDER bypasses pins and manual keys, not group boundaries."
              ((and grouped (not (equal (gethash left keys) (gethash right keys))))
               (claude-code-ide-manager--group-less-p
                (gethash left keys) (gethash right keys) headings positions))
+             ;; Marked rows come first in their Project group.
+             ((and grouped claude-code-ide-manager-master-first
+                   (not (eq (claude-code-ide-manager--item-marked-p left)
+                            (claude-code-ide-manager--item-marked-p right))))
+              (claude-code-ide-manager--item-marked-p left))
              (ignore-pin-order (funcall fallback-predicate left right))
              ((and (claude-code-ide-manager-item-pinned left)
                    (not (claude-code-ide-manager-item-pinned right)))
@@ -2973,7 +2988,9 @@ dot only displays as the master glyph."
       (get-text-property (match-end 0) 'claude-code-ide-manager-session-key))))
 
 (defun claude-code-ide-manager--pin-order-move-row (direction)
-  "Move the current Session row in DIRECTION within its opening group."
+  "Move the current Session row in DIRECTION within its opening group.
+With `claude-code-ide-manager-master-first', a grouped row also stays
+on its side of the marked rows."
   (let* ((key (claude-code-ide-manager--pin-order-row-key))
          (current-start (line-beginning-position))
          (current-end (line-beginning-position 2))
@@ -2988,7 +3005,11 @@ dot only displays as the master glyph."
                          (claude-code-ide-manager--pin-order-row-key))))
     (when (and key neighbor-key (/= neighbor-start current-start)
                (or (null groups)
-                   (equal (gethash key groups) (gethash neighbor-key groups))))
+                   (and (equal (gethash key groups) (gethash neighbor-key groups))
+                        (or (not claude-code-ide-manager-master-first)
+                            (eq (not (member key claude-code-ide-manager--pin-order-marked))
+                                (not (member neighbor-key
+                                             claude-code-ide-manager--pin-order-marked)))))))
       (let ((neighbor-end (save-excursion
                             (goto-char neighbor-start)
                             (line-beginning-position 2)))
@@ -3072,7 +3093,7 @@ A remote heading spans a host line and a project line but starts one block."
          (opening (make-hash-table :test 'equal))
          (seen (make-hash-table :test 'equal))
          (row-number 0)
-         current-group keys)
+         current-group unmarked-seen keys)
     (dolist (row snapshot)
       (puthash (car row) row opening))
     (save-excursion
@@ -3096,7 +3117,8 @@ A remote heading spans a host line and a project line but starts one block."
             ;; Skip the project line of a two-line remote heading.
             (goto-char end)
             (setq headings (remove heading headings)
-                  current-group identity)))
+                  current-group identity
+                  unmarked-seen nil)))
          (t
           (cl-incf row-number)
           (unless (looking-at " *[0-9]+\\. \\(.+\\)$")
@@ -3122,6 +3144,10 @@ A remote heading spans a host line and a project line but starts one block."
               (user-error "Row %d has a changed Session name" row-number))
             (when (and groups (not (equal (gethash session-key groups) current-group)))
               (user-error "A Session moved to another project group"))
+            (if (not (member session-key claude-code-ide-manager--pin-order-marked))
+                (setq unmarked-seen t)
+              (when (and groups claude-code-ide-manager-master-first unmarked-seen)
+                (user-error "A marked Session moved below another row of its group")))
             (puthash session-key t seen)
             (push session-key keys))))
         (forward-line 1)))
@@ -3811,8 +3837,11 @@ DIRECTION should be -1 for up or 1 for down."
                    (eq (claude-code-ide-manager-item-pinned current)
                        (claude-code-ide-manager-item-pinned candidate))
                    (or (not (eq (claude-code-ide-manager--view scope) 'grouped))
-                       (equal (claude-code-ide-manager--group-key current)
-                              (claude-code-ide-manager--group-key candidate))))
+                       (and (equal (claude-code-ide-manager--group-key current)
+                                   (claude-code-ide-manager--group-key candidate))
+                            (or (not claude-code-ide-manager-master-first)
+                                (eq (claude-code-ide-manager--item-marked-p current)
+                                    (claude-code-ide-manager--item-marked-p candidate))))))
           candidate)))))
 
 (defun claude-code-ide-manager--displayed-groups (scope)

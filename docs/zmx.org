@@ -272,6 +272,9 @@ The manager row of such a Session, and the row of the Master Session, show =◆=
 The face is =claude-code-ide-manager-master-face=. It sets only the foreground, so the row keeps the background of its state.
 The pin-order editor shows the same mark.
 A Session in master mode stays in its Project group. Only the Master Session goes under the =Master= heading.
+In the grouped view, a Session in master mode comes first in its Project group, before pins and manual order.
+A sidebar move or a pin-order editor move keeps a row on its side of the marked rows.
+Set =claude-code-ide-manager-master-first= to nil to keep the normal order.
 A disconnected row keeps its last mark after an Emacs restart, until the Session reports again.
 Limit: an omp extension that sets its own title, or a native title, hides the brand, so Emacs keeps the last known mark.
 
