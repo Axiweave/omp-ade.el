@@ -28,9 +28,9 @@
 #   worker-started, sources the trusted plan.sh exactly once, then
 #   records the terminal finished receipt with the count of step-N.entered
 #   files actually on disk (never plan.sh's own sourcing exit status).
-#   plan.sh owns its own control flow (a flat step list or a oi_plan
+#   plan.sh owns its own control flow (a flat step list or a oa_plan
 #   function it defines and invokes itself); the runner never invokes
-#   oi_plan itself, since plan.sh already does and calling it twice
+#   oa_plan itself, since plan.sh already does and calling it twice
 #   would repeat a mutation.  A losing duplicate claim exits without
 #   touching any receipt.
 # created: invoked by Worktrunk's own execute continuation from inside
@@ -40,7 +40,7 @@
 # bootstrap: invoked as the plan's one claimed `bootstrap` step, in the
 #   exact destination directory.  It requires the existing attempt claim
 #   from `run`, a file-secure bootstrap.sh, and a NAME that passes the
-#   same shape check as `omp-ide-zmx--valid-name-p'.  It reads
+#   same shape check as `omp-ade-zmx--valid-name-p'.  It reads
 #   one bounded, fully validated zmx inventory and refuses a colliding
 #   name before ever invoking zmx, so a collision never runs a
 #   replacement command and never stops an existing Agent.  It then
@@ -50,7 +50,7 @@
 #   anything on expiry -- for a matching bootstrap-owned receipt.  A
 #   zero attach-client exit alone is never treated as success.
 # agent: invoked from inside the new Session by the staged bootstrap.sh
-#   wrapper, never through oi_step.  It requires the existing attempt
+#   wrapper, never through oa_step.  It requires the existing attempt
 #   claim from `run`, validates the current canonical directory, Git
 #   common directory, and branch (TARGET `created` reads back the
 #   creation-result receipt; an empty BRANCH matches only a detached
@@ -62,24 +62,24 @@
 #   It records the real exit status in agent-exit whether or not any
 #   observer is still reading, and it never kills the Agent itself.
 #
-# Inside a sourced plan.sh, these functions are available: oi_step
-# (run one command, recording entry/exit), oi_protect (spend a fresh
+# Inside a sourced plan.sh, these functions are available: oa_step
+# (run one command, recording entry/exit), oa_protect (spend a fresh
 # Agent-inventory check to grant one protected step),
-# oi_created_directory (read back a validated creation-result),
-# oi_step_merge_cleanup (oi_step for a worktrunk cleanup step, with
+# oa_created_directory (read back a validated creation-result),
+# oa_step_merge_cleanup (oa_step for a worktrunk cleanup step, with
 # worktrunk.default-branch scoped to its own invocation),
-# oi_protect_cleanup (grant one merge-cleanup step once its landing
+# oa_protect_cleanup (grant one merge-cleanup step once its landing
 # receipt, live refs, and source cleanliness all check out), and
-# oi_record_merge (write the merge-result receipt oi_protect_cleanup
-# later trusts).  oi_step returns the real command exit status, so
-# `oi_step ... || return "$?"' inside a plan's oi_plan function
+# oa_record_merge (write the merge-result receipt oa_protect_cleanup
+# later trusts).  oa_step returns the real command exit status, so
+# `oa_step ... || return "$?"' inside a plan's oa_plan function
 # stops remaining steps on failure while preserving partial effects
 # already recorded.
 #
 # Protected-step Agent-inventory admission (execution contract section
-# 4): a plan calls `oi_protect STEP ZMX_PROGRAM GIT_PROGRAM REPOSITORY
+# 4): a plan calls `oa_protect STEP ZMX_PROGRAM GIT_PROGRAM REPOSITORY
 # WORKTREE BRANCH HEAD [WORKTREE BRANCH HEAD ...]' immediately before
-# `oi_step STEP KIND ...' for a protected KIND (backend-merge,
+# `oa_step STEP KIND ...' for a protected KIND (backend-merge,
 # named-remove, native-move, native-prune, backend-push, native-push).
 # revalidates every listed Worktree's exact Git identity, then spends
 # one 30-second watchdog on a fresh Agent-inventory read that must
@@ -90,7 +90,7 @@
 # already there in admitted-inventory itself: matching that baseline
 # is never treated as admission on its own.  Any unresolved or
 # malformed row blocks like a real conflict.  Success grants STEP a
-# one-time admission that oi_step spends and clears; it can never be
+# one-time admission that oa_step spends and clears; it can never be
 # reused for another step or call.  Any other kind outside this small
 # executable allowlist is rejected before recording entry, so an
 # unreviewed kind can neither run for real nor gain a false
@@ -98,32 +98,32 @@
 # guard stands in for either check.
 
 set -u
-OI_COMMAND_UMASK=$(umask) || exit 1
-OI_COMMAND_LC_ALL_SET=${LC_ALL+x}
-OI_COMMAND_LC_ALL=${LC_ALL-}
+OA_COMMAND_UMASK=$(umask) || exit 1
+OA_COMMAND_LC_ALL_SET=${LC_ALL+x}
+OA_COMMAND_LC_ALL=${LC_ALL-}
 umask 077
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR CDPATH
 LC_ALL=C
 export LC_ALL
-OI_UID=$(id -u) || exit 1
+OA_UID=$(id -u) || exit 1
 
-OI_PROTOCOL=oi-worktree-1
+OA_PROTOCOL=oa-worktree-1
 
-# Set by a successful oi_protect and spent by the immediately
-# following oi_step for a protected kind; it never persists across
-# more than one oi_step call.
-OI_GRANTED_STEP=
+# Set by a successful oa_protect and spent by the immediately
+# following oa_step for a protected kind; it never persists across
+# more than one oa_step call.
+OA_GRANTED_STEP=
 
-oi_usage() {
+oa_usage() {
   echo "usage: $0 {dispatch|run|created|bootstrap|agent|read|release} PRIVATE_DIR ATTEMPT_TOKEN [ACTION_ARGUMENTS]" >&2
   exit 2
 }
 
 # Restore caller policy only in a command child, then replace that child.
-oi_exec_command() {
-  umask "$OI_COMMAND_UMASK" || exit 1
-  if [ "$OI_COMMAND_LC_ALL_SET" = x ]; then
-    LC_ALL=$OI_COMMAND_LC_ALL
+oa_exec_command() {
+  umask "$OA_COMMAND_UMASK" || exit 1
+  if [ "$OA_COMMAND_LC_ALL_SET" = x ]; then
+    LC_ALL=$OA_COMMAND_LC_ALL
     export LC_ALL
   else
     unset LC_ALL
@@ -133,11 +133,11 @@ oi_exec_command() {
 
 # --- Low-level file security -------------------------------------------
 
-oi_attributes() {
+oa_attributes() {
   stat -c '%u:%a' "$1" 2>/dev/null || stat -f '%u:%Lp' "$1"
 }
 
-oi_absolute_path() {
+oa_absolute_path() {
   case $1 in
     *[[:cntrl:]]*) return 1 ;;
     /*) return 0 ;;
@@ -145,32 +145,32 @@ oi_absolute_path() {
   esac
 }
 
-# oi_validate_file_security FILE
+# oa_validate_file_security FILE
 # A regular, non-symlink file owned by the current user with owner-only
 # permissions.  Shared by plan.sh and every key=value authority file.
-oi_validate_file_security() {
+oa_validate_file_security() {
   file=$1
   [ -f "$file" ] && [ ! -L "$file" ] && [ -r "$file" ] || return 1
-  attributes=$(oi_attributes "$file") || return 1
+  attributes=$(oa_attributes "$file") || return 1
   case $attributes in
-    "$OI_UID":[0-7]00) return 0 ;;
+    "$OA_UID":[0-7]00) return 0 ;;
     *) return 1 ;;
   esac
 }
 
-# oi_validate_private_dir DIR
+# oa_validate_private_dir DIR
 # An absolute, non-symlink directory owned by the current user with
 # owner-only permissions.
-oi_validate_private_dir() {
+oa_validate_private_dir() {
   dir=$1
-  oi_absolute_path "$dir" || return 1
+  oa_absolute_path "$dir" || return 1
   [ -d "$dir" ] && [ ! -L "$dir" ] || return 1
-  [ "$(oi_attributes "$dir")" = "$OI_UID:700" ]
+  [ "$(oa_attributes "$dir")" = "$OA_UID:700" ]
 }
 
-# oi_valid_token TOKEN
+# oa_valid_token TOKEN
 # Exactly 32 lowercase hexadecimal characters.
-oi_valid_token() {
+oa_valid_token() {
   t=$1
   case ${#t} in
     32) : ;;
@@ -182,11 +182,11 @@ oi_valid_token() {
   return 0
 }
 
-# oi_valid_zmx_name NAME
-# Mirrors `omp-ide-zmx--valid-name-p' exactly: NAME must be
+# oa_valid_zmx_name NAME
+# Mirrors `omp-ade-zmx--valid-name-p' exactly: NAME must be
 # non-empty, not a single dot, not start with a hyphen, not end with
 # an asterisk, and contain no control character.
-oi_valid_zmx_name() {
+oa_valid_zmx_name() {
   n=$1
   [ -n "$n" ] && [ "$n" != "." ] || return 1
   case $n in
@@ -197,15 +197,15 @@ oi_valid_zmx_name() {
 
 # --- Authority file (key=value) wire format -----------------------------
 
-# oi_validate_authority_file FILE KEY...
+# oa_validate_authority_file FILE KEY...
 # FILE must be file-secure (see above), at most 16 KiB, and contain only
 # "key=value" lines (split at the first "=" only) with no control
 # characters, no duplicate keys, no unknown keys, and every listed KEY
 # present.
-oi_validate_authority_file() {
+oa_validate_authority_file() {
   file=$1
   shift
-  oi_validate_file_security "$file" || return 1
+  oa_validate_file_security "$file" || return 1
   size=$(wc -c <"$file" 2>/dev/null | tr -d ' \t') || return 1
   case $size in '' | *[!0-9]*) return 1 ;; esac
   [ "$size" -le 16384 ] || return 1
@@ -246,9 +246,9 @@ oi_validate_authority_file() {
   return 0
 }
 
-# oi_kv_get FILE KEY
+# oa_kv_get FILE KEY
 # Print KEY's value from an already-validated FILE, or fail if absent.
-oi_kv_get() {
+oa_kv_get() {
   file=$1
   key=$2
   while IFS= read -r line || [ -n "$line" ]; do
@@ -262,13 +262,13 @@ oi_kv_get() {
   return 1
 }
 
-# oi_atomic_kv PATH LINE...
+# oa_atomic_kv PATH LINE...
 # Write LINEs into a same-directory temp file, then rename atomically
 # into PATH.  Never derives the temp name from untrusted content.
-oi_atomic_kv() {
+oa_atomic_kv() {
   path=$1
   shift
-  tmp=$(mktemp "$OI_PRIVATE_DIR/receipt.XXXXXXXXXX") || return 1
+  tmp=$(mktemp "$OA_PRIVATE_DIR/receipt.XXXXXXXXXX") || return 1
   keys=
   for line in "$@"; do
     keys="$keys ${line%%=*}"
@@ -277,7 +277,7 @@ oi_atomic_kv() {
       return 1
     }
   done
-  oi_validate_authority_file "$tmp" $keys || {
+  oa_validate_authority_file "$tmp" $keys || {
     rm -f "$tmp"
     return 1
   }
@@ -289,90 +289,90 @@ oi_atomic_kv() {
 
 # --- Manifest admission --------------------------------------------------
 
-# oi_validate_manifest PRIVATE_DIR ATTEMPT
-# On success sets OI_PRIVATE_DIR, OI_ATTEMPT, OI_OPERATION, OI_KIND,
-# OI_STEPS for the rest of this process.
-oi_validate_manifest() {
+# oa_validate_manifest PRIVATE_DIR ATTEMPT
+# On success sets OA_PRIVATE_DIR, OA_ATTEMPT, OA_OPERATION, OA_KIND,
+# OA_STEPS for the rest of this process.
+oa_validate_manifest() {
   private_dir=$1
   attempt=$2
-  oi_validate_private_dir "$private_dir" || return 1
-  oi_valid_token "$attempt" || return 1
+  oa_validate_private_dir "$private_dir" || return 1
+  oa_valid_token "$attempt" || return 1
   manifest="$private_dir/manifest"
-  oi_validate_authority_file "$manifest" protocol operation attempt kind steps \
+  oa_validate_authority_file "$manifest" protocol operation attempt kind steps \
     || return 1
-  proto=$(oi_kv_get "$manifest" protocol) || return 1
-  [ "$proto" = "$OI_PROTOCOL" ] || return 1
-  m_attempt=$(oi_kv_get "$manifest" attempt) || return 1
-  oi_valid_token "$m_attempt" || return 1
+  proto=$(oa_kv_get "$manifest" protocol) || return 1
+  [ "$proto" = "$OA_PROTOCOL" ] || return 1
+  m_attempt=$(oa_kv_get "$manifest" attempt) || return 1
+  oa_valid_token "$m_attempt" || return 1
   [ "$m_attempt" = "$attempt" ] || return 1
-  m_operation=$(oi_kv_get "$manifest" operation) || return 1
-  oi_valid_token "$m_operation" || return 1
-  m_kind=$(oi_kv_get "$manifest" kind) || return 1
+  m_operation=$(oa_kv_get "$manifest" operation) || return 1
+  oa_valid_token "$m_operation" || return 1
+  m_kind=$(oa_kv_get "$manifest" kind) || return 1
   case $m_kind in
     list | open | create | remove | move | merge | push | prune) : ;;
     *) return 1 ;;
   esac
-  m_steps=$(oi_kv_get "$manifest" steps) || return 1
+  m_steps=$(oa_kv_get "$manifest" steps) || return 1
   case $m_steps in '' | 0* | *[!0-9]*) return 1 ;; esac
   [ "$m_steps" -ge 1 ] 2>/dev/null || return 1
-  OI_PRIVATE_DIR=$private_dir
-  OI_ATTEMPT=$attempt
-  OI_OPERATION=$m_operation
-  OI_KIND=$m_kind
-  OI_STEPS=$m_steps
+  OA_PRIVATE_DIR=$private_dir
+  OA_ATTEMPT=$attempt
+  OA_OPERATION=$m_operation
+  OA_KIND=$m_kind
+  OA_STEPS=$m_steps
   return 0
 }
 
 # --- Plan-visible functions ----------------------------------------------
 
-# oi_step NUMBER KIND CWD PROGRAM [ARG...]
+# oa_step NUMBER KIND CWD PROGRAM [ARG...]
 # Record entry, run PROGRAM ARG... in CWD with its stdout/stderr saved as
 # separate diagnostic files, record exit, and return the real exit
-# status so a plan's `oi_step ... || return "$?"` halts on failure.
-oi_step() {
+# status so a plan's `oa_step ... || return "$?"` halts on failure.
+oa_step() {
   [ $# -ge 4 ] || return 1
   step=$1
   shift
   case $step in '' | 0* | *[!0-9]*) return 1 ;; esac
-  [ "$step" -le "$OI_STEPS" ] 2>/dev/null || return 1
-  [ ! -e "$OI_PRIVATE_DIR/step-$step.entered" ] \
-    && [ ! -L "$OI_PRIVATE_DIR/step-$step.entered" ] || return 1
+  [ "$step" -le "$OA_STEPS" ] 2>/dev/null || return 1
+  [ ! -e "$OA_PRIVATE_DIR/step-$step.entered" ] \
+    && [ ! -L "$OA_PRIVATE_DIR/step-$step.entered" ] || return 1
   if [ "$step" -gt 1 ]; then
     previous=$((step - 1))
-    oi_validate_authority_file "$OI_PRIVATE_DIR/step-$previous.exit" \
+    oa_validate_authority_file "$OA_PRIVATE_DIR/step-$previous.exit" \
       attempt step status || return 1
-    [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$previous.exit" attempt)" = "$OI_ATTEMPT" ] \
-      && [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$previous.exit" status)" = 0 ] \
+    [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$previous.exit" attempt)" = "$OA_ATTEMPT" ] \
+      && [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$previous.exit" status)" = 0 ] \
       || return 1
   fi
   kind=$1
   cwd=$2
-  oi_absolute_path "$cwd" || return 1
+  oa_absolute_path "$cwd" || return 1
   shift 2
   case $kind in
     backend-setup | backend-create | bootstrap | record-result) : ;;
     backend-merge | named-remove | native-move | native-prune | backend-push | native-push)
-      [ "${OI_GRANTED_STEP:-}" = "$step" ] || return 1
-      OI_GRANTED_STEP=
+      [ "${OA_GRANTED_STEP:-}" = "$step" ] || return 1
+      OA_GRANTED_STEP=
       ;;
     *) return 1 ;;
   esac
   [ $# -ge 1 ] || return 1
   case $1 in '' | -* | *[[:cntrl:]]*) return 1 ;; esac
-  oi_atomic_kv "$OI_PRIVATE_DIR/step-$step.entered" \
-    "attempt=$OI_ATTEMPT" "step=$step" "state=entered" \
+  oa_atomic_kv "$OA_PRIVATE_DIR/step-$step.entered" \
+    "attempt=$OA_ATTEMPT" "step=$step" "state=entered" \
     || return 1
   (
-    cd "$cwd" 2>/dev/null && oi_exec_command "$@"
-  ) >"$OI_PRIVATE_DIR/step-$step.stdout" 2>"$OI_PRIVATE_DIR/step-$step.stderr"
+    cd "$cwd" 2>/dev/null && oa_exec_command "$@"
+  ) >"$OA_PRIVATE_DIR/step-$step.stdout" 2>"$OA_PRIVATE_DIR/step-$step.stderr"
   status=$?
-  oi_atomic_kv "$OI_PRIVATE_DIR/step-$step.exit" \
-    "attempt=$OI_ATTEMPT" "step=$step" "status=$status" || return 1
+  oa_atomic_kv "$OA_PRIVATE_DIR/step-$step.exit" \
+    "attempt=$OA_ATTEMPT" "step=$step" "status=$status" || return 1
   return "$status"
 }
 
-# oi_step_merge_cleanup STEP KIND CWD TARGET PROGRAM ARG...
-# Run a named-remove step exactly like oi_step, but with
+# oa_step_merge_cleanup STEP KIND CWD TARGET PROGRAM ARG...
+# Run a named-remove step exactly like oa_step, but with
 # worktrunk.default-branch overridden to TARGET for PROGRAM's
 # process only.  Existing inherited GIT_CONFIG_COUNT/KEY_n/VALUE_n
 # entries are preserved -- the override is appended after them --
@@ -381,7 +381,7 @@ oi_step() {
 # the same run observes it.  Main renders this helper only for a
 # worktrunk cleanup step's `wt remove --foreground' invocation, so
 # KIND must be named-remove and ARG must open with that literal pair.
-oi_step_merge_cleanup() {
+oa_step_merge_cleanup() {
   [ $# -ge 7 ] || return 1
   step=$1
   kind=$2
@@ -410,7 +410,7 @@ oi_step_merge_cleanup() {
   eval "GIT_CONFIG_VALUE_$n=\"\$target\"; export GIT_CONFIG_VALUE_$n"
   export GIT_CONFIG_COUNT
 
-  oi_step "$step" "$kind" "$cwd" "$@"
+  oa_step "$step" "$kind" "$cwd" "$@"
   status=$?
 
   unset "GIT_CONFIG_KEY_$n" "GIT_CONFIG_VALUE_$n"
@@ -422,37 +422,37 @@ oi_step_merge_cleanup() {
   fi
   return "$status"
 }
-# oi_created_directory
-# Validate creation-result against the plan-supplied OI_EXPECTED_REPOSITORY
-# and OI_EXPECTED_BRANCH (both required) and this attempt, then print
+# oa_created_directory
+# Validate creation-result against the plan-supplied OA_EXPECTED_REPOSITORY
+# and OA_EXPECTED_BRANCH (both required) and this attempt, then print
 # only the recorded directory.  Fails closed (nonzero, no stdout) on any
 # missing expectation, missing/invalid receipt, or identity mismatch, so
 # a hook-selected foreign repository or branch can never reach bootstrap.
-oi_created_directory() {
-  [ -n "${OI_EXPECTED_REPOSITORY:-}" ] || return 1
-  [ -n "${OI_EXPECTED_BRANCH:-}" ] || return 1
-  file="$OI_PRIVATE_DIR/creation-result"
-  oi_validate_authority_file "$file" attempt directory repository branch \
+oa_created_directory() {
+  [ -n "${OA_EXPECTED_REPOSITORY:-}" ] || return 1
+  [ -n "${OA_EXPECTED_BRANCH:-}" ] || return 1
+  file="$OA_PRIVATE_DIR/creation-result"
+  oa_validate_authority_file "$file" attempt directory repository branch \
     || return 1
-  a=$(oi_kv_get "$file" attempt) || return 1
-  [ "$a" = "$OI_ATTEMPT" ] || return 1
-  r=$(oi_kv_get "$file" repository) || return 1
-  [ "$r" = "$OI_EXPECTED_REPOSITORY" ] || return 1
-  b=$(oi_kv_get "$file" branch) || return 1
-  [ "$b" = "$OI_EXPECTED_BRANCH" ] || return 1
-  d=$(oi_kv_get "$file" directory) || return 1
-  oi_absolute_path "$d" || return 1
+  a=$(oa_kv_get "$file" attempt) || return 1
+  [ "$a" = "$OA_ATTEMPT" ] || return 1
+  r=$(oa_kv_get "$file" repository) || return 1
+  [ "$r" = "$OA_EXPECTED_REPOSITORY" ] || return 1
+  b=$(oa_kv_get "$file" branch) || return 1
+  [ "$b" = "$OA_EXPECTED_BRANCH" ] || return 1
+  d=$(oa_kv_get "$file" directory) || return 1
+  oa_absolute_path "$d" || return 1
   printf '%s\n' "$d"
   return 0
 }
 
-# oi_git_common_dir GIT_PROGRAM WORKTREE
+# oa_git_common_dir GIT_PROGRAM WORKTREE
 # Print WORKTREE's canonical common Git directory using GIT_PROGRAM,
 # resolving a relative `--git-common-dir' answer (the main worktree
 # reports a bare ".git") against WORKTREE first.  Always invoked
 # through command substitution, so it never changes the caller's
 # working directory.
-oi_git_common_dir() {
+oa_git_common_dir() {
   git_program=$1
   worktree=$2
   raw_common=$(cd "$worktree" 2>/dev/null \
@@ -464,11 +464,11 @@ oi_git_common_dir() {
   (cd "$common_path" 2>/dev/null && pwd -P) || return 1
 }
 
-# oi_git_worktree_root GIT_PROGRAM DIRECTORY
+# oa_git_worktree_root GIT_PROGRAM DIRECTORY
 # Print the canonical Git working-tree root that DIRECTORY sits
 # inside, using GIT_PROGRAM.  Fails when DIRECTORY does not exist or
 # is not inside any Git working tree.
-oi_git_worktree_root() {
+oa_git_worktree_root() {
   git_program=$1
   directory=$2
   raw_top=$(cd "$directory" 2>/dev/null \
@@ -476,10 +476,10 @@ oi_git_worktree_root() {
   (cd "$raw_top" 2>/dev/null && pwd -P) || return 1
 }
 
-# oi_git_branch_matches GIT_PROGRAM WORKTREE BRANCH
+# oa_git_branch_matches GIT_PROGRAM WORKTREE BRANCH
 # BRANCH matches WORKTREE's exact current short branch, or BRANCH is
 # empty and WORKTREE's HEAD is detached (no symbolic ref at all).
-oi_git_branch_matches() {
+oa_git_branch_matches() {
   git_program=$1
   worktree=$2
   branch=$3
@@ -492,14 +492,14 @@ oi_git_branch_matches() {
   fi
 }
 
-# oi_normalize_inventory FILE
+# oa_normalize_inventory FILE
 # Print one "name<TAB>pid<TAB>created<TAB>start_dir<TAB>cmd" line per
 # zmx-list row in FILE, dropping clients and title -- the only fields
 # an attach or a title change may legitimately move between two reads.
 # FILE must contain an empty-list diagnostic or tab-separated key=value
 # rows with all five identity fields. Accept start_dir or the zmx 0.8
 # cwd=file://HOST/PATH form, as the Emacs inventory parser does.
-oi_normalize_inventory() {
+oa_normalize_inventory() {
   iconv -f UTF-8 -t UTF-8 "$1" >/dev/null 2>&1 || return 1
   normalized=$(awk '
     function unhex(value, result, at, digits, byte, hex) {
@@ -562,7 +562,7 @@ oi_normalize_inventory() {
 
 # Bound one owned read process.  Its start signature prevents a late
 # watchdog from signaling a different process after PID reuse.
-oi_watchdog_run() {
+oa_watchdog_run() {
   budget=$1
   shift
   ( ulimit -f 128; "$@" </dev/null >/dev/null 2>&1 ) &
@@ -591,23 +591,23 @@ oi_watchdog_run() {
 
 # All protected-target and inventory reads share one watchdog budget.
 
-# oi_protect_inventory_check ZMX_PROGRAM GIT_PROGRAM
-# Shared tail of oi_protect_body and oi_protect_cleanup_body: the
+# oa_protect_inventory_check ZMX_PROGRAM GIT_PROGRAM
+# Shared tail of oa_protect_body and oa_protect_cleanup_body: the
 # caller has already written every protected Worktree's canonical
 # path, one per line (possibly zero lines), to
-# "$OI_PRIVATE_DIR/protect-targets".  Compares a fresh zmx-list read
+# "$OA_PRIVATE_DIR/protect-targets".  Compares a fresh zmx-list read
 # to admitted-inventory exactly, then confirms no listed Agent's
 # start_dir resolves inside a protected Worktree.
-oi_protect_inventory_check() {
+oa_protect_inventory_check() {
   zmx_program=$1
   git_program=$2
-  oi_validate_file_security "$OI_PRIVATE_DIR/admitted-inventory" || return 1
-  admitted_size=$(wc -c <"$OI_PRIVATE_DIR/admitted-inventory" | tr -d ' \t')
+  oa_validate_file_security "$OA_PRIVATE_DIR/admitted-inventory" || return 1
+  admitted_size=$(wc -c <"$OA_PRIVATE_DIR/admitted-inventory" | tr -d ' \t')
   case $admitted_size in '' | *[!0-9]*) return 1 ;; esac
   [ "$admitted_size" -gt 0 ] && [ "$admitted_size" -le 65536 ] || return 1
-  fresh="$OI_PRIVATE_DIR/protect-fresh"
-  fresh_norm="$OI_PRIVATE_DIR/protect-fresh.norm"
-  admitted_norm="$OI_PRIVATE_DIR/protect-admitted.norm"
+  fresh="$OA_PRIVATE_DIR/protect-fresh"
+  fresh_norm="$OA_PRIVATE_DIR/protect-fresh.norm"
+  admitted_norm="$OA_PRIVATE_DIR/protect-admitted.norm"
   rm -f "$fresh" "$fresh_norm" "$admitted_norm"
 
   "$zmx_program" list >"$fresh" 2>&1 || { rm -f "$fresh"; return 1; }
@@ -615,8 +615,8 @@ oi_protect_inventory_check() {
   case $size in '' | *[!0-9]*) rm -f "$fresh"; return 1 ;; esac
   [ "$size" -gt 0 ] && [ "$size" -le 65536 ] || { rm -f "$fresh"; return 1; }
 
-  if ! oi_normalize_inventory "$fresh" >"$fresh_norm" \
-      || ! oi_normalize_inventory "$OI_PRIVATE_DIR/admitted-inventory" >"$admitted_norm"
+  if ! oa_normalize_inventory "$fresh" >"$fresh_norm" \
+      || ! oa_normalize_inventory "$OA_PRIVATE_DIR/admitted-inventory" >"$admitted_norm"
   then
     rm -f "$fresh" "$fresh_norm" "$admitted_norm"
     return 1
@@ -632,12 +632,12 @@ oi_protect_inventory_check() {
   conflict=0
   while IFS="$tab" read -r name pid created start_dir cmd; do
     [ -n "$name" ] || continue
-    root=$(oi_git_worktree_root "$git_program" "$start_dir") || { conflict=1; break; }
+    root=$(oa_git_worktree_root "$git_program" "$start_dir") || { conflict=1; break; }
     while IFS= read -r protected_target; do
       case "$root/" in
         "${protected_target%/}/"*) conflict=1; break ;;
       esac
-    done <"$OI_PRIVATE_DIR/protect-targets"
+    done <"$OA_PRIVATE_DIR/protect-targets"
     [ "$conflict" -eq 0 ] || break
   done <"$fresh_norm"
 
@@ -645,15 +645,15 @@ oi_protect_inventory_check() {
   [ "$conflict" -eq 0 ]
 }
 
-oi_protect_body() {
+oa_protect_body() {
   unset ZMX_SESSION ZMX_SESSION_PREFIX
   zmx_program=$1
   git_program=$2
   repository=$3
   shift 3
-  oi_absolute_path "$repository" && [ -d "$repository" ] || return 1
+  oa_absolute_path "$repository" && [ -d "$repository" ] || return 1
   repository=$(cd "$repository" 2>/dev/null && pwd -P) || return 1
-  targets="$OI_PRIVATE_DIR/protect-targets"
+  targets="$OA_PRIVATE_DIR/protect-targets"
   rm -f "$targets"
   : >"$targets" || return 1
   while [ $# -ge 3 ]; do
@@ -661,25 +661,25 @@ oi_protect_body() {
     branch=$2
     head=$3
     shift 3
-    oi_absolute_path "$worktree" || return 1
+    oa_absolute_path "$worktree" || return 1
     case $branch in *[[:cntrl:]]*) return 1 ;; esac
     case $head in '' | *[!0-9a-f]*) return 1 ;; esac
     case ${#head} in 40 | 64) ;; *) return 1 ;; esac
-    common=$(oi_git_common_dir "$git_program" "$worktree") || return 1
+    common=$(oa_git_common_dir "$git_program" "$worktree") || return 1
     [ "$common" = "$repository" ] || return 1
-    canonical=$(oi_git_worktree_root "$git_program" "$worktree") || return 1
+    canonical=$(oa_git_worktree_root "$git_program" "$worktree") || return 1
     physical=$(cd "$worktree" 2>/dev/null && pwd -P) || return 1
     [ "$canonical" = "$physical" ] || return 1
-    oi_git_branch_matches "$git_program" "$worktree" "$branch" || return 1
+    oa_git_branch_matches "$git_program" "$worktree" "$branch" || return 1
     current_head=$(cd "$worktree" 2>/dev/null \
       && "$git_program" rev-parse HEAD 2>/dev/null) || return 1
     [ "$current_head" = "$head" ] || return 1
     printf '%s\n' "$canonical" >>"$targets" || return 1
   done
-  oi_protect_inventory_check "$zmx_program" "$git_program"
+  oa_protect_inventory_check "$zmx_program" "$git_program"
 }
 
-# oi_protect_cleanup_body ZMX_PROGRAM GIT_PROGRAM REPOSITORY WORKTREE
+# oa_protect_cleanup_body ZMX_PROGRAM GIT_PROGRAM REPOSITORY WORKTREE
 #                          BRANCH LANDING_STEP SOURCE_REF TARGET_REF
 # Admits a post-merge removal instead of a static pre-merge HEAD
 # check: LANDING_STEP must have exited 0 for this attempt, its
@@ -687,7 +687,7 @@ oi_protect_body() {
 # both refs must still resolve to the oids merge-result recorded (a
 # moved source or target refuses cleanup rather than deleting past
 # it), and WORKTREE must have no uncommitted changes.
-oi_protect_cleanup_body() {
+oa_protect_cleanup_body() {
   zmx_program=$1
   git_program=$2
   repository=$3
@@ -698,31 +698,31 @@ oi_protect_cleanup_body() {
   target_ref=$8
 
   case $landing_step in '' | 0* | *[!0-9]*) return 1 ;; esac
-  [ "$landing_step" -le "$OI_STEPS" ] 2>/dev/null || return 1
+  [ "$landing_step" -le "$OA_STEPS" ] 2>/dev/null || return 1
   case $source_ref in refs/*) ;; *) return 1 ;; esac
   case $target_ref in refs/*) ;; *) return 1 ;; esac
   case $source_ref in *[[:cntrl:]]*) return 1 ;; esac
   case $target_ref in *[[:cntrl:]]*) return 1 ;; esac
 
-  oi_validate_authority_file "$OI_PRIVATE_DIR/step-$landing_step.exit" \
+  oa_validate_authority_file "$OA_PRIVATE_DIR/step-$landing_step.exit" \
     attempt step status || return 1
-  [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$landing_step.exit" attempt)" = "$OI_ATTEMPT" ] \
-    && [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$landing_step.exit" step)" = "$landing_step" ] \
-    && [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$landing_step.exit" status)" = 0 ] \
+  [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$landing_step.exit" attempt)" = "$OA_ATTEMPT" ] \
+    && [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$landing_step.exit" step)" = "$landing_step" ] \
+    && [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$landing_step.exit" status)" = 0 ] \
     || return 1
 
-  merge_result="$OI_PRIVATE_DIR/merge-result"
-  oi_validate_authority_file "$merge_result" \
+  merge_result="$OA_PRIVATE_DIR/merge-result"
+  oa_validate_authority_file "$merge_result" \
     attempt step source-ref source-oid target-ref target-oid || return 1
-  [ "$(oi_kv_get "$merge_result" attempt)" = "$OI_ATTEMPT" ] \
-    && [ "$(oi_kv_get "$merge_result" step)" = "$landing_step" ] \
-    && [ "$(oi_kv_get "$merge_result" source-ref)" = "$source_ref" ] \
-    && [ "$(oi_kv_get "$merge_result" target-ref)" = "$target_ref" ] \
+  [ "$(oa_kv_get "$merge_result" attempt)" = "$OA_ATTEMPT" ] \
+    && [ "$(oa_kv_get "$merge_result" step)" = "$landing_step" ] \
+    && [ "$(oa_kv_get "$merge_result" source-ref)" = "$source_ref" ] \
+    && [ "$(oa_kv_get "$merge_result" target-ref)" = "$target_ref" ] \
     || return 1
-  recorded_source_oid=$(oi_kv_get "$merge_result" source-oid) || return 1
-  recorded_target_oid=$(oi_kv_get "$merge_result" target-oid) || return 1
+  recorded_source_oid=$(oa_kv_get "$merge_result" source-oid) || return 1
+  recorded_target_oid=$(oa_kv_get "$merge_result" target-oid) || return 1
 
-  oi_absolute_path "$repository" && [ -d "$repository" ] || return 1
+  oa_absolute_path "$repository" && [ -d "$repository" ] || return 1
   repository=$(cd "$repository" 2>/dev/null && pwd -P) || return 1
   current_source_oid=$("$git_program" --git-dir="$repository" rev-parse --verify -q \
     "$source_ref" 2>/dev/null) || return 1
@@ -731,37 +731,37 @@ oi_protect_cleanup_body() {
   [ "$current_source_oid" = "$recorded_source_oid" ] || return 1
   [ "$current_target_oid" = "$recorded_target_oid" ] || return 1
 
-  oi_absolute_path "$worktree" || return 1
-  common=$(oi_git_common_dir "$git_program" "$worktree") || return 1
+  oa_absolute_path "$worktree" || return 1
+  common=$(oa_git_common_dir "$git_program" "$worktree") || return 1
   [ "$common" = "$repository" ] || return 1
-  canonical=$(oi_git_worktree_root "$git_program" "$worktree") || return 1
+  canonical=$(oa_git_worktree_root "$git_program" "$worktree") || return 1
   physical=$(cd "$worktree" 2>/dev/null && pwd -P) || return 1
   [ "$canonical" = "$physical" ] || return 1
-  oi_git_branch_matches "$git_program" "$worktree" "$branch" || return 1
+  oa_git_branch_matches "$git_program" "$worktree" "$branch" || return 1
   clean=$(cd "$worktree" 2>/dev/null \
     && "$git_program" status --porcelain 2>/dev/null) || return 1
   [ -z "$clean" ] || return 1
 
-  targets="$OI_PRIVATE_DIR/protect-targets"
+  targets="$OA_PRIVATE_DIR/protect-targets"
   rm -f "$targets"
   printf '%s\n' "$canonical" >"$targets" || return 1
-  oi_protect_inventory_check "$zmx_program" "$git_program"
+  oa_protect_inventory_check "$zmx_program" "$git_program"
 }
 
-# oi_protect STEP ZMX_PROGRAM GIT_PROGRAM REPOSITORY
+# oa_protect STEP ZMX_PROGRAM GIT_PROGRAM REPOSITORY
 #             [WORKTREE BRANCH HEAD ...]
 # Grant STEP once after its complete bounded read check succeeds.
 # Zero triples is valid: native-prune's candidates are already
 # nonexistent directories with nothing live to name, but the fresh
 # zmx-list comparison against admitted-inventory still always runs.
-oi_protect() {
+oa_protect() {
   [ $# -ge 4 ] || return 1
   step=$1
   shift
   case $step in '' | 0* | *[!0-9]*) return 1 ;; esac
-  [ "$step" -le "$OI_STEPS" ] 2>/dev/null || return 1
-  [ ! -e "$OI_PRIVATE_DIR/step-$step.entered" ] \
-    && [ ! -L "$OI_PRIVATE_DIR/step-$step.entered" ] || return 1
+  [ "$step" -le "$OA_STEPS" ] 2>/dev/null || return 1
+  [ ! -e "$OA_PRIVATE_DIR/step-$step.entered" ] \
+    && [ ! -L "$OA_PRIVATE_DIR/step-$step.entered" ] || return 1
 
   zmx_program=$1
   git_program=$2
@@ -770,25 +770,25 @@ oi_protect() {
   case $zmx_program in /*) ;; *) return 1 ;; esac
   case $git_program in /*) ;; *) return 1 ;; esac
   [ $(($# % 3)) -eq 0 ] || return 1
-  oi_watchdog_run 30 oi_protect_body "$zmx_program" "$git_program" "$repository" "$@"
+  oa_watchdog_run 30 oa_protect_body "$zmx_program" "$git_program" "$repository" "$@"
   status=$?
-  rm -f "$OI_PRIVATE_DIR/protect-targets" "$OI_PRIVATE_DIR/protect-fresh" \
-    "$OI_PRIVATE_DIR/protect-fresh.norm" "$OI_PRIVATE_DIR/protect-admitted.norm"
+  rm -f "$OA_PRIVATE_DIR/protect-targets" "$OA_PRIVATE_DIR/protect-fresh" \
+    "$OA_PRIVATE_DIR/protect-fresh.norm" "$OA_PRIVATE_DIR/protect-admitted.norm"
   if [ "$status" -ne 0 ]; then
     echo "Protected step $step refused. Refresh Agent and Worktree identities." >&2
     return 1
   fi
 
-  OI_GRANTED_STEP=$step
+  OA_GRANTED_STEP=$step
   return 0
 }
 
-# oi_protect_cleanup STEP ZMX_PROGRAM GIT_PROGRAM REPOSITORY WORKTREE
+# oa_protect_cleanup STEP ZMX_PROGRAM GIT_PROGRAM REPOSITORY WORKTREE
 #                      BRANCH LANDING_STEP SOURCE_REF TARGET_REF
 # Grant STEP once cleanup of WORKTREE/BRANCH is confirmed safe.  See
-# oi_protect_cleanup_body for the checks this spends its one
+# oa_protect_cleanup_body for the checks this spends its one
 # 30-second watchdog budget on.
-oi_protect_cleanup() {
+oa_protect_cleanup() {
   [ $# -eq 9 ] || return 1
   step=$1
   zmx_program=$2
@@ -800,35 +800,35 @@ oi_protect_cleanup() {
   source_ref=$8
   target_ref=$9
   case $step in '' | 0* | *[!0-9]*) return 1 ;; esac
-  [ "$step" -le "$OI_STEPS" ] 2>/dev/null || return 1
-  [ ! -e "$OI_PRIVATE_DIR/step-$step.entered" ] \
-    && [ ! -L "$OI_PRIVATE_DIR/step-$step.entered" ] || return 1
+  [ "$step" -le "$OA_STEPS" ] 2>/dev/null || return 1
+  [ ! -e "$OA_PRIVATE_DIR/step-$step.entered" ] \
+    && [ ! -L "$OA_PRIVATE_DIR/step-$step.entered" ] || return 1
   case $landing_step in '' | 0* | *[!0-9]*) return 1 ;; esac
   [ "$landing_step" -lt "$step" ] 2>/dev/null || return 1
   case $zmx_program in /*) ;; *) return 1 ;; esac
   case $git_program in /*) ;; *) return 1 ;; esac
-  oi_watchdog_run 30 oi_protect_cleanup_body "$zmx_program" "$git_program" \
+  oa_watchdog_run 30 oa_protect_cleanup_body "$zmx_program" "$git_program" \
     "$repository" "$worktree" "$branch" "$landing_step" "$source_ref" "$target_ref"
   status=$?
-  rm -f "$OI_PRIVATE_DIR/protect-targets" "$OI_PRIVATE_DIR/protect-fresh" \
-    "$OI_PRIVATE_DIR/protect-fresh.norm" "$OI_PRIVATE_DIR/protect-admitted.norm"
+  rm -f "$OA_PRIVATE_DIR/protect-targets" "$OA_PRIVATE_DIR/protect-fresh" \
+    "$OA_PRIVATE_DIR/protect-fresh.norm" "$OA_PRIVATE_DIR/protect-admitted.norm"
   if [ "$status" -ne 0 ]; then
     echo "Protected cleanup step $step refused. Refresh Agent and Worktree identities." >&2
     return 1
   fi
 
-  OI_GRANTED_STEP=$step
+  OA_GRANTED_STEP=$step
   return 0
 }
 
-# oi_record_merge STEP GIT_PROGRAM REPOSITORY SOURCE_REF TARGET_REF
+# oa_record_merge STEP GIT_PROGRAM REPOSITORY SOURCE_REF TARGET_REF
 # Resolve SOURCE_REF and TARGET_REF against REPOSITORY right now and
 # record them, with their oids, as the merge-result authority for
 # STEP.  Independently confirms STEP's own exit receipt already
 # shows success for this attempt before recording anything, since
-# oi_protect_cleanup later trusts merge-result to admit a separate,
+# oa_protect_cleanup later trusts merge-result to admit a separate,
 # protected removal of the source Worktree.
-oi_record_merge() {
+oa_record_merge() {
   [ $# -eq 5 ] || return 1
   step=$1
   git_program=$2
@@ -836,15 +836,15 @@ oi_record_merge() {
   source_ref=$4
   target_ref=$5
   case $step in '' | 0* | *[!0-9]*) return 1 ;; esac
-  [ "$step" -le "$OI_STEPS" ] 2>/dev/null || return 1
-  oi_validate_authority_file "$OI_PRIVATE_DIR/step-$step.exit" \
+  [ "$step" -le "$OA_STEPS" ] 2>/dev/null || return 1
+  oa_validate_authority_file "$OA_PRIVATE_DIR/step-$step.exit" \
     attempt step status || return 1
-  [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$step.exit" attempt)" = "$OI_ATTEMPT" ] \
-    && [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$step.exit" step)" = "$step" ] \
-    && [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$step.exit" status)" = 0 ] \
+  [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$step.exit" attempt)" = "$OA_ATTEMPT" ] \
+    && [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$step.exit" step)" = "$step" ] \
+    && [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$step.exit" status)" = 0 ] \
     || return 1
   case $git_program in /*) ;; *) return 1 ;; esac
-  oi_absolute_path "$repository" && [ -d "$repository" ] || return 1
+  oa_absolute_path "$repository" && [ -d "$repository" ] || return 1
   repository=$(cd "$repository" 2>/dev/null && pwd -P) || return 1
   case $source_ref in refs/*) ;; *) return 1 ;; esac
   case $target_ref in refs/*) ;; *) return 1 ;; esac
@@ -854,17 +854,17 @@ oi_record_merge() {
     "$source_ref" 2>/dev/null) || return 1
   target_oid=$("$git_program" --git-dir="$repository" rev-parse --verify -q \
     "$target_ref" 2>/dev/null) || return 1
-  file="$OI_PRIVATE_DIR/merge-result"
+  file="$OA_PRIVATE_DIR/merge-result"
   [ ! -e "$file" ] && [ ! -L "$file" ] || return 1
-  oi_atomic_kv "$file" \
-    "attempt=$OI_ATTEMPT" "step=$step" \
+  oa_atomic_kv "$file" \
+    "attempt=$OA_ATTEMPT" "step=$step" \
     "source-ref=$source_ref" "source-oid=$source_oid" \
     "target-ref=$target_ref" "target-oid=$target_oid"
 }
 
 # --- worker-started signature --------------------------------------------
 
-oi_start_signature() {
+oa_start_signature() {
   signature_pid=${1:-$$}
   sig=$(ps -o lstart= -p "$signature_pid" 2>/dev/null) || return 1
   command_identity=$(ps -o args= -p "$signature_pid" 2>/dev/null) || return 1
@@ -876,67 +876,67 @@ oi_start_signature() {
 
 # --- CLI actions -----------------------------------------------------------
 
-oi_await_worker_started() {
-  file="$OI_PRIVATE_DIR/worker-started"
+oa_await_worker_started() {
+  file="$OA_PRIVATE_DIR/worker-started"
   while [ ! -e "$file" ] && [ ! -L "$file" ]; do sleep 0.01; done
-  oi_validate_authority_file "$file" attempt pid start-signature || return 1
-  [ "$(oi_kv_get "$file" attempt)" = "$OI_ATTEMPT" ] || return 1
-  case $(oi_kv_get "$file" pid) in '' | 0 | *[!0-9]*) return 1 ;; esac
-  [ -n "$(oi_kv_get "$file" start-signature)" ]
+  oa_validate_authority_file "$file" attempt pid start-signature || return 1
+  [ "$(oa_kv_get "$file" attempt)" = "$OA_ATTEMPT" ] || return 1
+  case $(oa_kv_get "$file" pid) in '' | 0 | *[!0-9]*) return 1 ;; esac
+  [ -n "$(oa_kv_get "$file" start-signature)" ]
 }
 
-oi_do_dispatch() {
-  [ $# -eq 2 ] || oi_usage
+oa_do_dispatch() {
+  [ $# -eq 2 ] || oa_usage
   private_dir=$1
   attempt=$2
-  oi_validate_manifest "$private_dir" "$attempt" || exit 1
-  oi_validate_file_security "$private_dir/plan.sh" || exit 1
-  oi_exec_command nohup /bin/sh "$0" run "$private_dir" "$attempt" \
+  oa_validate_manifest "$private_dir" "$attempt" || exit 1
+  oa_validate_file_security "$private_dir/plan.sh" || exit 1
+  oa_exec_command nohup /bin/sh "$0" run "$private_dir" "$attempt" \
     </dev/null >>"$private_dir/worker.log" 2>&1 &
   # Acknowledgment proves admission, not merely a successful fork.
   # The watchdog owns only this read, never the detached mutation.
-  oi_watchdog_run 30 oi_await_worker_started
+  oa_watchdog_run 30 oa_await_worker_started
   exit $?
 }
 
-oi_do_run() {
-  [ $# -eq 2 ] || oi_usage
+oa_do_run() {
+  [ $# -eq 2 ] || oa_usage
   private_dir=$1
   attempt=$2
-  oi_validate_manifest "$private_dir" "$attempt" || exit 1
-  if ! mkdir "$OI_PRIVATE_DIR/claimed" 2>/dev/null; then
+  oa_validate_manifest "$private_dir" "$attempt" || exit 1
+  if ! mkdir "$OA_PRIVATE_DIR/claimed" 2>/dev/null; then
     # A duplicate attempt already owns this claim.  Never re-execute.
     exit 0
   fi
-  start_signature=$(oi_start_signature) || exit 1
-  oi_atomic_kv "$OI_PRIVATE_DIR/worker-started" \
-    "attempt=$OI_ATTEMPT" "pid=$$" \
+  start_signature=$(oa_start_signature) || exit 1
+  oa_atomic_kv "$OA_PRIVATE_DIR/worker-started" \
+    "attempt=$OA_ATTEMPT" "pid=$$" \
     "start-signature=$start_signature" \
     || exit 1
-  plan="$OI_PRIVATE_DIR/plan.sh"
-  oi_validate_file_security "$plan" || exit 1
+  plan="$OA_PRIVATE_DIR/plan.sh"
+  oa_validate_file_security "$plan" || exit 1
   # shellcheck disable=SC1090
   . "$plan"
-  # plan.sh defines and invokes its own control flow (oi_plan or a
-  # flat step list); do not call oi_plan here too, or it would repeat
+  # plan.sh defines and invokes its own control flow (oa_plan or a
+  # flat step list); do not call oa_plan here too, or it would repeat
   # the mutation it already ran while this file was sourced.
   entered=0
-  for f in "$OI_PRIVATE_DIR"/step-*.entered; do
+  for f in "$OA_PRIVATE_DIR"/step-*.entered; do
     [ -e "$f" ] || continue
     entered=$((entered + 1))
   done
-  oi_atomic_kv "$OI_PRIVATE_DIR/finished" \
-    "attempt=$OI_ATTEMPT" "entered=$entered" "state=finished"
+  oa_atomic_kv "$OA_PRIVATE_DIR/finished" \
+    "attempt=$OA_ATTEMPT" "entered=$entered" "state=finished"
   exit 0
 }
 
-oi_do_created() {
-  [ $# -eq 2 ] || oi_usage
+oa_do_created() {
+  [ $# -eq 2 ] || oa_usage
   private_dir=$1
   attempt=$2
-  oi_validate_manifest "$private_dir" "$attempt" || exit 1
+  oa_validate_manifest "$private_dir" "$attempt" || exit 1
   # Never takes a claim: the ancestor `run` invocation already owns one.
-  [ -d "$OI_PRIVATE_DIR/claimed" ] || exit 1
+  [ -d "$OA_PRIVATE_DIR/claimed" ] || exit 1
   new_dir=$(pwd -P) || exit 1
   raw_common=$(git rev-parse --git-common-dir 2>/dev/null) || exit 1
   case $raw_common in
@@ -945,29 +945,29 @@ oi_do_created() {
   esac
   common_dir=$(cd "$common_path" 2>/dev/null && pwd -P) || exit 1
   branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 1
-  oi_atomic_kv "$OI_PRIVATE_DIR/creation-result" \
-    "attempt=$OI_ATTEMPT" "directory=$new_dir" \
+  oa_atomic_kv "$OA_PRIVATE_DIR/creation-result" \
+    "attempt=$OA_ATTEMPT" "directory=$new_dir" \
     "repository=$common_dir" "branch=$branch"
   exit $?
 }
 
 # --- Agent bootstrap and launch ------------------------------------------
 
-# oi_bootstrap_admission_body ZMX_PROGRAM NAME
+# oa_bootstrap_admission_body ZMX_PROGRAM NAME
 # Read one bounded, fully validated `zmx list' snapshot and fail unless
 # every row is well-formed and none of them already uses NAME.  Talks to
 # its caller only through its exit status.
-oi_bootstrap_admission_body() {
+oa_bootstrap_admission_body() {
   zmx_program=$1
   name=$2
-  fresh="$OI_PRIVATE_DIR/bootstrap-fresh"
-  fresh_norm="$OI_PRIVATE_DIR/bootstrap-fresh.norm"
+  fresh="$OA_PRIVATE_DIR/bootstrap-fresh"
+  fresh_norm="$OA_PRIVATE_DIR/bootstrap-fresh.norm"
   rm -f "$fresh" "$fresh_norm"
   "$zmx_program" list >"$fresh" 2>&1 || { rm -f "$fresh"; return 1; }
   size=$(wc -c <"$fresh" 2>/dev/null | tr -d ' \t')
   case $size in '' | *[!0-9]*) rm -f "$fresh"; return 1 ;; esac
   [ "$size" -gt 0 ] && [ "$size" -le 65536 ] || { rm -f "$fresh"; return 1; }
-  if ! oi_normalize_inventory "$fresh" >"$fresh_norm"; then
+  if ! oa_normalize_inventory "$fresh" >"$fresh_norm"; then
     rm -f "$fresh" "$fresh_norm"
     return 1
   fi
@@ -977,19 +977,19 @@ oi_bootstrap_admission_body() {
   [ "$collision" -eq 0 ]
 }
 
-# oi_await_bootstrap_owned NAME
+# oa_await_bootstrap_owned NAME
 # Poll, without signaling any process, for a bootstrap-owned receipt that
 # names this attempt and NAME.  Give up after a fixed budget; expiry is a
 # plain failure, never a kill of the wrapper or the Agent.
-oi_await_bootstrap_owned() {
+oa_await_bootstrap_owned() {
   name=$1
-  file="$OI_PRIVATE_DIR/bootstrap-owned"
+  file="$OA_PRIVATE_DIR/bootstrap-owned"
   waited=0
   while [ "$waited" -lt 30 ]; do
-    if oi_validate_authority_file "$file" attempt name directory token; then
-      [ "$(oi_kv_get "$file" attempt)" = "$OI_ATTEMPT" ] \
-        && [ "$(oi_kv_get "$file" name)" = "$name" ] \
-        && [ "$(oi_kv_get "$file" token)" = "$OI_ATTEMPT" ]
+    if oa_validate_authority_file "$file" attempt name directory token; then
+      [ "$(oa_kv_get "$file" attempt)" = "$OA_ATTEMPT" ] \
+        && [ "$(oa_kv_get "$file" name)" = "$name" ] \
+        && [ "$(oa_kv_get "$file" token)" = "$OA_ATTEMPT" ]
       return $?
     fi
     sleep 1
@@ -998,37 +998,37 @@ oi_await_bootstrap_owned() {
   return 1
 }
 
-oi_do_bootstrap() {
+oa_do_bootstrap() {
   unset ZMX_SESSION ZMX_SESSION_PREFIX
-  [ $# -eq 4 ] || oi_usage
+  [ $# -eq 4 ] || oa_usage
   private_dir=$1
   attempt=$2
   zmx_program=$3
   name=$4
-  oi_validate_manifest "$private_dir" "$attempt" || exit 1
+  oa_validate_manifest "$private_dir" "$attempt" || exit 1
   # Never takes a claim: the ancestor `run` invocation already owns one.
-  [ -d "$OI_PRIVATE_DIR/claimed" ] || exit 1
-  oi_validate_file_security "$OI_PRIVATE_DIR/bootstrap.sh" || exit 1
+  [ -d "$OA_PRIVATE_DIR/claimed" ] || exit 1
+  oa_validate_file_security "$OA_PRIVATE_DIR/bootstrap.sh" || exit 1
   case $zmx_program in /*) ;; *) exit 1 ;; esac
-  oi_valid_zmx_name "$name" || exit 1
-  oi_watchdog_run 30 oi_bootstrap_admission_body "$zmx_program" "$name"
+  oa_valid_zmx_name "$name" || exit 1
+  oa_watchdog_run 30 oa_bootstrap_admission_body "$zmx_program" "$name"
   status=$?
-  rm -f "$OI_PRIVATE_DIR/bootstrap-fresh" "$OI_PRIVATE_DIR/bootstrap-fresh.norm"
+  rm -f "$OA_PRIVATE_DIR/bootstrap-fresh" "$OA_PRIVATE_DIR/bootstrap-fresh.norm"
   if [ "$status" -ne 0 ]; then
     echo "Name $name is unresolved, malformed, or already in use; no attach sent." >&2
     exit 1
   fi
-  oi_exec_command nohup "$zmx_program" attach "$name" /bin/sh "$OI_PRIVATE_DIR/bootstrap.sh" "$OI_ATTEMPT" \
+  oa_exec_command nohup "$zmx_program" attach "$name" /bin/sh "$OA_PRIVATE_DIR/bootstrap.sh" "$OA_ATTEMPT" \
     </dev/null >/dev/null 2>&1 &
-  if oi_await_bootstrap_owned "$name"; then
+  if oa_await_bootstrap_owned "$name"; then
     exit 0
   fi
   echo "No ownership receipt for $name; an attach-client exit alone is not launch success." >&2
   exit 1
 }
 
-oi_do_agent() {
-  [ $# -ge 8 ] || oi_usage
+oa_do_agent() {
+  [ $# -ge 8 ] || oa_usage
   private_dir=$1
   attempt=$2
   git_program=$3
@@ -1038,125 +1038,125 @@ oi_do_agent() {
   name=$7
   program=$8
   shift 8
-  oi_validate_manifest "$private_dir" "$attempt" || exit 1
+  oa_validate_manifest "$private_dir" "$attempt" || exit 1
   # Never takes a claim: the ancestor `run` invocation already owns one.
-  [ -d "$OI_PRIVATE_DIR/claimed" ] || exit 1
+  [ -d "$OA_PRIVATE_DIR/claimed" ] || exit 1
   case $git_program in /*) ;; *) exit 1 ;; esac
   case $branch in *[[:cntrl:]]*) exit 1 ;; esac
   case $program in '' | -* | *[[:cntrl:]]*) exit 1 ;; esac
-  oi_absolute_path "$repository" && [ -d "$repository" ] || exit 1
+  oa_absolute_path "$repository" && [ -d "$repository" ] || exit 1
   repository=$(cd "$repository" 2>/dev/null && pwd -P) || exit 1
   if [ "$target" = created ]; then
-    OI_EXPECTED_REPOSITORY=$repository
-    OI_EXPECTED_BRANCH=$branch
-    target_directory=$(oi_created_directory) || exit 1
+    OA_EXPECTED_REPOSITORY=$repository
+    OA_EXPECTED_BRANCH=$branch
+    target_directory=$(oa_created_directory) || exit 1
   else
-    oi_absolute_path "$target" && [ -d "$target" ] || exit 1
+    oa_absolute_path "$target" && [ -d "$target" ] || exit 1
     target_directory=$(cd "$target" 2>/dev/null && pwd -P) || exit 1
   fi
   [ "$(pwd -P)" = "$target_directory" ] || exit 1
-  common=$(oi_git_common_dir "$git_program" "$target_directory") || exit 1
+  common=$(oa_git_common_dir "$git_program" "$target_directory") || exit 1
   [ "$common" = "$repository" ] || exit 1
-  oi_git_branch_matches "$git_program" "$target_directory" "$branch" || exit 1
-  if ! mkdir "$OI_PRIVATE_DIR/wrapper-claimed" 2>/dev/null; then
+  oa_git_branch_matches "$git_program" "$target_directory" "$branch" || exit 1
+  if ! mkdir "$OA_PRIVATE_DIR/wrapper-claimed" 2>/dev/null; then
     # A duplicate wrapper invocation already claimed this attempt.  Never
     # run PROGRAM twice or republish bootstrap-owned/agent-exit.
     exit 0
   fi
-  oi_atomic_kv "$OI_PRIVATE_DIR/bootstrap-owned" \
-    "attempt=$OI_ATTEMPT" "name=$name" "directory=$target_directory" \
-    "token=$OI_ATTEMPT" || exit 1
-  (oi_exec_command "$program" "$@")
+  oa_atomic_kv "$OA_PRIVATE_DIR/bootstrap-owned" \
+    "attempt=$OA_ATTEMPT" "name=$name" "directory=$target_directory" \
+    "token=$OA_ATTEMPT" || exit 1
+  (oa_exec_command "$program" "$@")
   status=$?
-  oi_atomic_kv "$OI_PRIVATE_DIR/agent-exit" \
-    "attempt=$OI_ATTEMPT" "name=$name" "status=$status"
+  oa_atomic_kv "$OA_PRIVATE_DIR/agent-exit" \
+    "attempt=$OA_ATTEMPT" "name=$name" "status=$status"
   exit "$status"
 }
 
 # Read only fixed authority names.  Base64 frames file contents separately
 # from transport headers and diagnostic output.  No read action sources a plan.
-oi_read_receipt() {
+oa_read_receipt() {
   receipt_name=$1
   shift
-  receipt_path="$OI_PRIVATE_DIR/$receipt_name"
+  receipt_path="$OA_PRIVATE_DIR/$receipt_name"
   if [ ! -e "$receipt_path" ] && [ ! -L "$receipt_path" ]; then
     return 0
   fi
-  oi_validate_authority_file "$receipt_path" "$@" || return 1
+  oa_validate_authority_file "$receipt_path" "$@" || return 1
   encoded=$(base64 <"$receipt_path") || return 1
   printf 'file=%s\t' "$receipt_name"
   printf '%s' "$encoded" | tr -d '\n'
   printf '\n'
 }
 
-oi_read_receipts() {
-  oi_read_receipt manifest protocol operation attempt kind steps || return 1
-  oi_read_receipt worker-started attempt pid start-signature || return 1
+oa_read_receipts() {
+  oa_read_receipt manifest protocol operation attempt kind steps || return 1
+  oa_read_receipt worker-started attempt pid start-signature || return 1
   number=1
-  while [ "$number" -le "$OI_STEPS" ]; do
-    oi_read_receipt "step-$number.entered" attempt step state || return 1
-    oi_read_receipt "step-$number.exit" attempt step status || return 1
+  while [ "$number" -le "$OA_STEPS" ]; do
+    oa_read_receipt "step-$number.entered" attempt step state || return 1
+    oa_read_receipt "step-$number.exit" attempt step status || return 1
     number=$((number + 1))
   done
-  oi_read_receipt creation-result attempt directory repository branch || return 1
-  oi_read_receipt merge-result attempt step source-ref source-oid target-ref target-oid || return 1
-  oi_read_receipt bootstrap-owned attempt name directory token || return 1
-  oi_read_receipt agent-exit attempt name status || return 1
-  oi_read_receipt finished attempt entered state || return 1
+  oa_read_receipt creation-result attempt directory repository branch || return 1
+  oa_read_receipt merge-result attempt step source-ref source-oid target-ref target-oid || return 1
+  oa_read_receipt bootstrap-owned attempt name directory token || return 1
+  oa_read_receipt agent-exit attempt name status || return 1
+  oa_read_receipt finished attempt entered state || return 1
 }
 
-oi_read_diagnostic() {
+oa_read_diagnostic() {
   diagnostic_name=$1
-  diagnostic_path="$OI_PRIVATE_DIR/$diagnostic_name"
+  diagnostic_path="$OA_PRIVATE_DIR/$diagnostic_name"
   if [ ! -e "$diagnostic_path" ] && [ ! -L "$diagnostic_path" ]; then
     return 0
   fi
-  oi_validate_file_security "$diagnostic_path" || return 1
+  oa_validate_file_security "$diagnostic_path" || return 1
   printf 'diagnostic=%s\t' "$diagnostic_name"
   dd if="$diagnostic_path" bs=65536 count=1 2>/dev/null | base64 | tr -d '\n'
   printf '\n'
 }
 
-oi_do_read() {
-  [ $# -eq 4 ] || [ $# -eq 5 ] || oi_usage
-  oi_validate_manifest "$1" "$2" || exit 1
-  [ "$OI_OPERATION" = "$3" ] && [ "$OI_STEPS" = "$4" ] || exit 1
+oa_do_read() {
+  [ $# -eq 4 ] || [ $# -eq 5 ] || oa_usage
+  oa_validate_manifest "$1" "$2" || exit 1
+  [ "$OA_OPERATION" = "$3" ] && [ "$OA_STEPS" = "$4" ] || exit 1
   diagnostic_step=${5:-}
   if [ -n "$diagnostic_step" ]; then
     case $diagnostic_step in 0* | *[!0-9]*) exit 1 ;; esac
-    [ "$diagnostic_step" -le "$OI_STEPS" ] 2>/dev/null || exit 1
+    [ "$diagnostic_step" -le "$OA_STEPS" ] 2>/dev/null || exit 1
   fi
   # Keep the liveness sample inside the receipt consistency window.
-  first=$(oi_read_receipts) || exit 1
-  if [ -z "$diagnostic_step" ] && [ -f "$OI_PRIVATE_DIR/finished" ]; then
-    oi_validate_authority_file "$OI_PRIVATE_DIR/finished" attempt entered state || exit 1
-    diagnostic_step=$(oi_kv_get "$OI_PRIVATE_DIR/finished" entered) || exit 1
+  first=$(oa_read_receipts) || exit 1
+  if [ -z "$diagnostic_step" ] && [ -f "$OA_PRIVATE_DIR/finished" ]; then
+    oa_validate_authority_file "$OA_PRIVATE_DIR/finished" attempt entered state || exit 1
+    diagnostic_step=$(oa_kv_get "$OA_PRIVATE_DIR/finished" entered) || exit 1
     case $diagnostic_step in 0) diagnostic_step= ;; '' | 0* | *[!0-9]*) exit 1 ;; esac
-    [ -z "$diagnostic_step" ] || [ "$diagnostic_step" -le "$OI_STEPS" ] 2>/dev/null || exit 1
+    [ -z "$diagnostic_step" ] || [ "$diagnostic_step" -le "$OA_STEPS" ] 2>/dev/null || exit 1
   fi
   live=unknown
-  if [ -f "$OI_PRIVATE_DIR/worker-started" ]; then
-    worker_pid=$(oi_kv_get "$OI_PRIVATE_DIR/worker-started" pid) || exit 1
+  if [ -f "$OA_PRIVATE_DIR/worker-started" ]; then
+    worker_pid=$(oa_kv_get "$OA_PRIVATE_DIR/worker-started" pid) || exit 1
     case $worker_pid in '' | 0* | *[!0-9]*) exit 1 ;; esac
-    expected_signature=$(oi_kv_get "$OI_PRIVATE_DIR/worker-started" start-signature) || exit 1
-    current_signature=$(oi_start_signature "$worker_pid") || current_signature=
+    expected_signature=$(oa_kv_get "$OA_PRIVATE_DIR/worker-started" start-signature) || exit 1
+    current_signature=$(oa_start_signature "$worker_pid") || current_signature=
     live=0
     if [ -n "$current_signature" ] && [ "$current_signature" = "$expected_signature" ]; then
       case $current_signature in
-        *"|/bin/sh $OI_PRIVATE_DIR/runner.sh run $OI_PRIVATE_DIR $OI_ATTEMPT") live=1 ;;
+        *"|/bin/sh $OA_PRIVATE_DIR/runner.sh run $OA_PRIVATE_DIR $OA_ATTEMPT") live=1 ;;
         *) live=unknown ;;
       esac
     fi
   fi
-  second=$(oi_read_receipts) || exit 1
+  second=$(oa_read_receipts) || exit 1
   generation=changed
   [ "$first" = "$second" ] && generation=stable
-  printf 'oi-receipts-1\ngeneration=%s\nworker-live=%s\n%s\n' \
+  printf 'oa-receipts-1\ngeneration=%s\nworker-live=%s\n%s\n' \
     "$generation" "$live" "$first"
-  oi_read_diagnostic worker.log || exit 1
+  oa_read_diagnostic worker.log || exit 1
   if [ -n "$diagnostic_step" ]; then
-    oi_read_diagnostic "step-$diagnostic_step.stdout" || exit 1
-    oi_read_diagnostic "step-$diagnostic_step.stderr" || exit 1
+    oa_read_diagnostic "step-$diagnostic_step.stdout" || exit 1
+    oa_read_diagnostic "step-$diagnostic_step.stderr" || exit 1
   fi
   exit 0
 }
@@ -1164,51 +1164,51 @@ oi_do_read() {
 # Release only the exact resource whose complete terminal evidence Emacs retained.
 # A fresh process listing also excludes a wrapper that published its last receipt
 # but has not yet exited.  Never source resource code or signal any process.
-oi_do_release() {
-  [ $# -eq 5 ] || oi_usage
-  oi_validate_manifest "$1" "$2" || exit 1
-  [ "$OI_OPERATION" = "$3" ] && [ "$OI_STEPS" = "$4" ] || exit 1
-  [ "$(cd "$OI_PRIVATE_DIR" && pwd -P)" = "$OI_PRIVATE_DIR" ] || exit 1
+oa_do_release() {
+  [ $# -eq 5 ] || oa_usage
+  oa_validate_manifest "$1" "$2" || exit 1
+  [ "$OA_OPERATION" = "$3" ] && [ "$OA_STEPS" = "$4" ] || exit 1
+  [ "$(cd "$OA_PRIVATE_DIR" && pwd -P)" = "$OA_PRIVATE_DIR" ] || exit 1
   expected_receipts=$(printf '%s' "$5" | base64 -d) || exit 1
-  current_receipts=$(oi_read_receipts) || exit 1
+  current_receipts=$(oa_read_receipts) || exit 1
   [ -n "$expected_receipts" ] && [ "$current_receipts" = "$expected_receipts" ] || exit 1
-  oi_validate_authority_file "$OI_PRIVATE_DIR/finished" attempt entered state || exit 1
-  [ "$(oi_kv_get "$OI_PRIVATE_DIR/finished" attempt)" = "$OI_ATTEMPT" ] || exit 1
-  [ "$(oi_kv_get "$OI_PRIVATE_DIR/finished" state)" = finished ] || exit 1
-  [ "$(oi_kv_get "$OI_PRIVATE_DIR/finished" entered)" = "$OI_STEPS" ] || exit 1
+  oa_validate_authority_file "$OA_PRIVATE_DIR/finished" attempt entered state || exit 1
+  [ "$(oa_kv_get "$OA_PRIVATE_DIR/finished" attempt)" = "$OA_ATTEMPT" ] || exit 1
+  [ "$(oa_kv_get "$OA_PRIVATE_DIR/finished" state)" = finished ] || exit 1
+  [ "$(oa_kv_get "$OA_PRIVATE_DIR/finished" entered)" = "$OA_STEPS" ] || exit 1
   release_step=1
-  while [ "$release_step" -le "$OI_STEPS" ]; do
-    oi_validate_authority_file "$OI_PRIVATE_DIR/step-$release_step.exit" attempt step status || exit 1
-    [ "$(oi_kv_get "$OI_PRIVATE_DIR/step-$release_step.exit" status)" = 0 ] || exit 1
+  while [ "$release_step" -le "$OA_STEPS" ]; do
+    oa_validate_authority_file "$OA_PRIVATE_DIR/step-$release_step.exit" attempt step status || exit 1
+    [ "$(oa_kv_get "$OA_PRIVATE_DIR/step-$release_step.exit" status)" = 0 ] || exit 1
     release_step=$((release_step + 1))
   done
-  if [ -e "$OI_PRIVATE_DIR/bootstrap-owned" ] || [ -L "$OI_PRIVATE_DIR/bootstrap-owned" ]; then
-    oi_validate_authority_file "$OI_PRIVATE_DIR/agent-exit" attempt name status || exit 1
+  if [ -e "$OA_PRIVATE_DIR/bootstrap-owned" ] || [ -L "$OA_PRIVATE_DIR/bootstrap-owned" ]; then
+    oa_validate_authority_file "$OA_PRIVATE_DIR/agent-exit" attempt name status || exit 1
   fi
-  owned_commands=$(ps -ww -u "$OI_UID" -o args=) || exit 1
+  owned_commands=$(ps -ww -u "$OA_UID" -o args=) || exit 1
   printf '%s\n' "$owned_commands" |
     while IFS= read -r owned_command; do
       case $owned_command in
-        "/bin/sh $OI_PRIVATE_DIR/runner.sh run $OI_PRIVATE_DIR $OI_ATTEMPT" | \
-        "/bin/sh $OI_PRIVATE_DIR/bootstrap.sh $OI_ATTEMPT") exit 1 ;;
+        "/bin/sh $OA_PRIVATE_DIR/runner.sh run $OA_PRIVATE_DIR $OA_ATTEMPT" | \
+        "/bin/sh $OA_PRIVATE_DIR/bootstrap.sh $OA_ATTEMPT") exit 1 ;;
       esac
     done || exit 1
-  [ "$(oi_read_receipts)" = "$expected_receipts" ] || exit 1
-  oi_validate_private_dir "$OI_PRIVATE_DIR" || exit 1
-  rm -rf -- "$OI_PRIVATE_DIR" || exit 1
+  [ "$(oa_read_receipts)" = "$expected_receipts" ] || exit 1
+  oa_validate_private_dir "$OA_PRIVATE_DIR" || exit 1
+  rm -rf -- "$OA_PRIVATE_DIR" || exit 1
   printf 'released\n'
 }
 
-[ $# -ge 1 ] || oi_usage
+[ $# -ge 1 ] || oa_usage
 action=$1
 shift
 case $action in
-  dispatch) oi_do_dispatch "$@" ;;
-  run) oi_do_run "$@" ;;
-  created) oi_do_created "$@" ;;
-  bootstrap) oi_do_bootstrap "$@" ;;
-  agent) oi_do_agent "$@" ;;
-  read) oi_do_read "$@" ;;
-  release) oi_do_release "$@" ;;
-  *) oi_usage ;;
+  dispatch) oa_do_dispatch "$@" ;;
+  run) oa_do_run "$@" ;;
+  created) oa_do_created "$@" ;;
+  bootstrap) oa_do_bootstrap "$@" ;;
+  agent) oa_do_agent "$@" ;;
+  read) oa_do_read "$@" ;;
+  release) oa_do_release "$@" ;;
+  *) oa_usage ;;
 esac

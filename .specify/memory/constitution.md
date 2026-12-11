@@ -1,6 +1,7 @@
 <!--
 Sync Impact Report
-Version change: 2.0.0 -> 2.0.1 (PATCH: the package has the new name `omp-ide`; no rule changed)
+Version change: 2.0.1 -> 2.0.2 (PATCH: the package has the new name `omp-ade`; no rule changed)
+Earlier change: 2.0.0 -> 2.0.1 (PATCH: an earlier rename of the package; no rule changed)
 Earlier change: 1.1.0 -> 2.0.0 (MAJOR: terminal-support policy reversal)
 Modified principles:
 - II. Batch-Verifiable Quality Gate: use Ghostel as the terminal mock example.
@@ -15,7 +16,7 @@ Implementation status: backend removal remains implementation work, not part of 
 Deferred placeholders: none
 -->
 
-# omp-ide.el Constitution
+# omp-ade.el Constitution
 
 Governing principles for changes to this Emacs package. It provides
 project-aware terminal sessions for Claude Code, Codex, OpenCode, Pi, and
@@ -27,20 +28,20 @@ task conflicts with this document, this document wins.
 ### I. Shared Session Core, Thin Agent Adapters
 
 All agents route through the shared layers: session setup and interaction
-(`omp-ide-session.el`), idle/working tracking
-(`omp-ide-session-idle.el`), and window/sidebar workflows. Code that
+(`omp-ade-session.el`), idle/working tracking
+(`omp-ade-session-idle.el`), and window/sidebar workflows. Code that
 constructs an agent-specific CLI command stays isolated in its adapter; it
 never leaks into the shared layers. A feature for one agent must not fork
 session, terminal, or window logic — extend the shared layer with a
 dispatch point instead. The agent list and CLI paths are user configuration,
-not package policy: `omp-ide-agent-definitions` stays a `defconst`
+not package policy: `omp-ade-agent-definitions` stays a `defconst`
 baseline and the package ships no agent-selection command.
 
 ### II. Batch-Verifiable Quality Gate (NON-NEGOTIABLE)
 
 Every change passes `./scripts/compile-and-test.sh`: byte-compilation of all
 `*.el` files, then the full ERT suite in batch mode. New logic ships with
-ERT tests in `omp-ide-tests.el`. Tests must run without a display
+ERT tests in `omp-ade-tests.el`. Tests must run without a display
 and without optional packages installed. Mock Ghostel, WebSocket, and other
 optional dependencies at their existing interfaces. A change that only
 passes interactively, or only with optional packages present, is not done.
@@ -99,8 +100,8 @@ requested operation.
 ## Elisp Standards
 
 - Every file uses `lexical-binding: t` and the GPL-3+ header block.
-- Public symbols use the `omp-ide-` prefix; internal symbols use a
-  `--` separator (e.g. `omp-ide--get-session-buffer`).
+- Public symbols use the `omp-ade-` prefix; internal symbols use a
+  `--` separator (e.g. `omp-ade--get-session-buffer`).
 - Formatting is what `./scripts/format-and-clean.sh` produces: standard
   Emacs Lisp indentation, spaces only, no trailing whitespace. Treat
   unexpected formatter indentation as a syntax diagnostic (unbalanced
@@ -131,4 +132,4 @@ below (semver: principle removals or reversals are MAJOR, new principles or
 sections MINOR, wording fixes PATCH), and update AGENTS.md if the two
 diverge.
 
-**Version**: 2.0.1 | **Ratified**: 2026-08-28 | **Last Amended**: 2026-12-12
+**Version**: 2.0.2 | **Ratified**: 2026-08-28 | **Last Amended**: 2026-12-12

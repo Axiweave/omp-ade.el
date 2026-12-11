@@ -24,14 +24,14 @@ A host that still runs stock zmx keeps the large-input loss.
 Enable persistent Sessions:
 
 #+begin_src emacs-lisp
-(setq omp-ide-use-zmx t)
+(setq omp-ade-use-zmx t)
 #+end_src
 
 Set these options only when the defaults do not match your system:
 
 #+begin_src emacs-lisp
-(setq omp-ide-zmx-program "/path/to/zmx"
-      omp-ide-zmx-session-prefix "oi-")
+(setq omp-ade-zmx-program "/path/to/zmx"
+      omp-ade-zmx-session-prefix "oa-")
 #+end_src
 
 The integration remains disabled by default.
@@ -39,9 +39,9 @@ A missing executable produces a user error only when a zmx operation starts.
 
 * Start and Reattach
 
-Start an Agent with the normal OMP IDE command.
+Start an Agent with the normal OMP ADE command.
 The package wraps the Agent command as =zmx attach NAME COMMAND...=.
-Generated names use =PREFIX-AGENT-PROJECT-ID= components, with =oi-= as the default prefix.
+Generated names use =PREFIX-AGENT-PROJECT-ID= components, with =oa-= as the default prefix.
 
 A normal start offers matching zmx Sessions not already attached in this Emacs.
 You can select an existing Session or select =Create new session=.
@@ -50,9 +50,9 @@ They create a new Session when no such Session exists.
 
 The package also adopts Sessions that another terminal or Emacs created:
 
-- =M-x omp-ide-attach= selects one Session.
-- =M-x omp-ide-attach-all= adopts all usable Sessions.
-- =M-x omp-ide-attach-select= opens a marked-selection buffer.
+- =M-x omp-ade-attach= selects one Session.
+- =M-x omp-ade-attach-all= adopts all usable Sessions.
+- =M-x omp-ade-attach-select= opens a marked-selection buffer.
 
 The marked-selection buffer uses these keys:
 
@@ -71,7 +71,7 @@ Use individual attachment to supply missing information interactively.
 
 * Use Another Terminal
 
-Run =M-x omp-ide-copy-zmx-name= to copy the current zmx name.
+Run =M-x omp-ade-copy-zmx-name= to copy the current zmx name.
 Then attach from a terminal:
 
 #+begin_src sh
@@ -84,13 +84,13 @@ Input and output belong to the same Agent process.
 ** Remote Image Input Ownership
 
 Remote OMP image paste requires the intended Emacs attachment to own zmx input.
-Each new remote attachment carries a unique =OMP_IDE_CLIENT= marker.
+Each new remote attachment carries a unique =OMP_ADE_CLIENT= marker.
 The package adds that marker to =ZMX_TRACK_ENV= after the login profile runs.
 It preserves the effective tracking list, including an explicitly empty list.
 When the list is unset, it retains the stock 0.8.1 defaults.
 The package stores its marker on the local attachment process, not in persisted Session data.
 
-Before image transmission, the package queries =zmx print-env NAME OMP_IDE_CLIENT= through the existing SSH control path.
+Before image transmission, the package queries =zmx print-env NAME OMP_ADE_CLIENT= through the existing SSH control path.
 A mismatch or unavailable owner causes a refusal without terminal input or image-byte reads.
 This point-in-time query is not an atomic ownership lock.
 The feature does not modify zmx, use =zmx send=, or claim input ownership.
@@ -114,23 +114,23 @@ It can start the new Session in another directory or in a new Git worktree on th
 Set the omp setting =spawn.confirm= to =true= to confirm each spawn.
 The host needs zmx 0.8.1 or later, because omp records the parent link in zmx labels.
 
-omp creates the new Session with =zmx attach= and gives it a name such as =oi-omp-PROJECT-abc123=.
+omp creates the new Session with =zmx attach= and gives it a name such as =oa-omp-PROJECT-abc123=.
 The name keeps the prefix of the parent's zmx name.
 omp then writes one announcement to its terminal:
 
 #+begin_src text
-ESC ] 52 ; e ; "omp-ide-session-spawn-announce" "NAME" ESC \
+ESC ] 52 ; e ; "omp-ade-session-spawn-announce" "NAME" ESC \
 #+end_src
 
-Ghostel passes the announcement to =omp-ide-session-spawn-announce=.
+Ghostel passes the announcement to =omp-ade-session-spawn-announce=.
 Emacs accepts it only in a live Oh My Pi Session buffer that has a zmx name, and only for a valid zmx name.
-The name needs no =omp-ide-zmx-session-prefix=: a shell wrapper may have named the parent (for example =zsh-omp-proj-abc123=), and omp gives the child the same prefix.
-Emacs then lists zmx on the parent's host and attaches the named Session through the normal attach path, but only when its =oi-parent= label is the parent's zmx name.
+The name needs no =omp-ade-zmx-session-prefix=: a shell wrapper may have named the parent (for example =zsh-omp-proj-abc123=), and omp gives the child the same prefix.
+Emacs then lists zmx on the parent's host and attaches the named Session through the normal attach path, but only when its =oa-parent= label is the parent's zmx name.
 omp sets that label when it creates the child, and terminal text cannot set it, so a fake announcement can attach only a child of that parent.
-A remote parent must be on a host in =omp-ide-remote-hosts=.
+A remote parent must be on a host in =omp-ade-remote-hosts=.
 Emacs writes one log line and attaches nothing when the name is not listed, has another parent, is already attached, or runs an unknown command.
 
-When =omp-ide-switch-on-spawn= is non-nil (the default), Emacs switches to the new Session.
+When =omp-ade-switch-on-spawn= is non-nil (the default), Emacs switches to the new Session.
 It switches only while a manager sidebar is visible in the selected frame.
 The attach ends later, and a first switch rebuilds the layout, so a frame that shows other work (another perspective, for example) keeps its windows.
 Set the option to nil to keep the selected window always.
@@ -143,88 +143,88 @@ When the spawn created a Git worktree, =/despawn= applies the omp setting =workt
 * Sessions from Outside Programs
 
 An outside program, such as a Session Intake, can ask Emacs to attach a Session that it started in zmx.
-It runs =omp-ide-adopt-session= through =emacsclient=:
+It runs =omp-ade-adopt-session= through =emacsclient=:
 
 #+begin_src sh
-emacsclient --eval '(omp-ide-adopt-session "v12dev" "oi-omp-api-x1y2z3")'
-emacsclient --eval '(omp-ide-adopt-session nil "oi-omp-api-x1y2z3")'
+emacsclient --eval '(omp-ade-adopt-session "v12dev" "oa-omp-api-x1y2z3")'
+emacsclient --eval '(omp-ade-adopt-session nil "oa-omp-api-x1y2z3")'
 #+end_src
 
 A nil host means the zmx server on the Emacs machine.
-A remote host must be in =omp-ide-remote-hosts=.
-The name must start with =omp-ide-zmx-session-prefix=.
+A remote host must be in =omp-ade-remote-hosts=.
+The name must start with =omp-ade-zmx-session-prefix=.
 The command returns at once and prints one symbol:
 
 - =adopting=: Emacs attaches the Session from a timer, as for a Sibling Session.
 - =skipped=: the Session is already live in Emacs, Emacs is already attaching it, or this command attached it before in this Emacs.
 - =refused=: the host or the name is not accepted. Emacs shows one message that names the refused value and the Session.
 
-=omp-ide-switch-on-spawn= decides whether Emacs switches to the attached Session, and only while a manager sidebar is visible.
+=omp-ade-switch-on-spawn= decides whether Emacs switches to the attached Session, and only while a manager sidebar is visible.
 
 ** Pull from a Session Intake
 
 When the Intake cannot reach =emacsclient=, Emacs can pull the Sessions instead.
-Turn on =omp-ide-intake-mode= after you set these options:
+Turn on =omp-ade-intake-mode= after you set these options:
 
-- =omp-ide-intake-url=: the Intake base URL, for example =http://127.0.0.1:7311=. When it is nil, pull is off and Emacs never contacts the Intake.
-- =omp-ide-intake-token-file=: the file with the bearer token. The default is =~/.config/oi-intake/token=. Emacs reads it at each connect.
-- =omp-ide-intake-client=: the name of this Emacs in the =emacs= entries of the Intake configuration. The default is =(system-name)=, which often differs from that name. The Intake refuses an unknown name, and Emacs shows a message that names this option.
+- =omp-ade-intake-url=: the Intake base URL, for example =http://127.0.0.1:7311=. When it is nil, pull is off and Emacs never contacts the Intake.
+- =omp-ade-intake-token-file=: the file with the bearer token. The default is =~/.config/oa-intake/token=. Emacs reads it at each connect.
+- =omp-ade-intake-client=: the name of this Emacs in the =emacs= entries of the Intake configuration. The default is =(system-name)=, which often differs from that name. The Intake refuses an unknown name, and Emacs shows a message that names this option.
 
 #+begin_src emacs-lisp
-(setq omp-ide-intake-url "http://127.0.0.1:7311")
-(omp-ide-intake-mode 1)
+(setq omp-ade-intake-url "http://127.0.0.1:7311")
+(omp-ade-intake-mode 1)
 #+end_src
 
 Pull needs the =curl= program.
 The mode signals an error when =curl= is missing or the URL is nil.
 The mode opens the Intake event stream, then reads the running Launches once.
-It calls =omp-ide-adopt-session= for each running Launch that names a host for this Emacs.
+It calls =omp-ade-adopt-session= for each running Launch that names a host for this Emacs.
 curl reads the token on stdin, so no process argument holds it.
 When the stream ends, the mode reconnects after 1, 2, 4, and up to 60 seconds, opens the stream again, and reads the list again.
 Push and pull together attach each Session once.
 A Session that this command attached once is not adopted again in this Emacs, even after you disconnect it or kill its buffer.
 A failed attach does not count, so the next event tries again.
 The Intake sends an event on each Agent state change, so without this rule the Session would come back.
-To attach it again, use =M-x omp-ide-attach=.
+To attach it again, use =M-x omp-ade-attach=.
 
 ** Start the Intake from Emacs
 
 Emacs can start the Intake on this machine, so you need no terminal for it.
-Set =omp-ide-intake-command= to the program and arguments that start the Intake.
+Set =omp-ade-intake-command= to the program and arguments that start the Intake.
 The default is nil, and then Emacs never starts the Intake.
 Emacs runs the command in your home directory.
 
 #+begin_src emacs-lisp
-(setq omp-ide-intake-command
-      '("/Users/me/.bun/bin/bun" "run" "/Users/me/agents/omp-ide-intake/src/main.ts"))
+(setq omp-ade-intake-command
+      '("/Users/me/.bun/bin/bun" "run" "/Users/me/agents/omp-ade-intake/src/main.ts"))
 #+end_src
 
 The commands:
 
-- =M-x omp-ide-intake-start=: start the Intake. Emacs tells you when it answers, when it ended (with the exit code and its last =error:= line), or that it does not answer after 10 seconds.
-- =M-x omp-ide-intake-stop=: stop the Intake that this Emacs started. Emacs sends =SIGTERM=, and =SIGKILL= after about 5 seconds.
-- =M-x omp-ide-intake-restart=: stop it, then start it again, for example after you change the Intake configuration.
-- =M-x omp-ide-intake-log=: show the buffer =*omp-ide-intake*=, with all Intake output since the last start.
+- =M-x omp-ade-intake-start=: start the Intake. Emacs tells you when it answers, when it ended (with the exit code and its last =error:= line), or that it does not answer after 10 seconds.
+- =M-x omp-ade-intake-stop=: stop the Intake that this Emacs started. Emacs sends =SIGTERM=, and =SIGKILL= after about 5 seconds.
+- =M-x omp-ade-intake-restart=: stop it, then start it again, for example after you change the Intake configuration.
+- =M-x omp-ade-intake-log=: show the buffer =*omp-ade-intake*=, with all Intake output since the last start.
 
 Rules:
 
-- Emacs never starts a second Intake. Before a start, it checks whether something accepts a connection at =omp-ide-intake-url=. Two Intakes on one configuration would start the same Launches twice.
+- Emacs never starts a second Intake. Before a start, it checks whether something accepts a connection at =omp-ade-intake-url=. Two Intakes on one configuration would start the same Launches twice.
 - Emacs starts the Intake only when the URL names this machine: =localhost=, =[::1]=, or an IPv4 address =127.N.N.N=. A host name such as =127.example.com= does not count.
 - Emacs stops only an Intake that it started. For an Intake that you started in a terminal or as a service, stop it there.
 - When the Intake ends without a stop, Emacs shows one message and does not start it again.
 - When you quit Emacs, the Intake that Emacs started stops, without a question. To keep the Intake running while Emacs is closed, start it outside Emacs.
 
-With the command set, =omp-ide-intake-mode= starts the Intake when it turns on and nothing answers.
+With the command set, =omp-ade-intake-mode= starts the Intake when it turns on and nothing answers.
 So these lines in your configuration give a working Intake after each Emacs start:
 
 #+begin_src emacs-lisp
-(setq omp-ide-intake-url "http://127.0.0.1:7311"
-      omp-ide-intake-command '("/Users/me/.bun/bin/bun" "run" "/Users/me/agents/omp-ide-intake/src/main.ts"))
-(omp-ide-intake-mode 1)
+(setq omp-ade-intake-url "http://127.0.0.1:7311"
+      omp-ade-intake-command '("/Users/me/.bun/bin/bun" "run" "/Users/me/agents/omp-ade-intake/src/main.ts"))
+(omp-ade-intake-mode 1)
 #+end_src
 
 Turning the mode off does not stop the Intake.
-=omp-ide-master= and =omp-ide-intake-confirm= never start the Intake.
+=omp-ade-master= and =omp-ade-intake-confirm= never start the Intake.
 
 ** Master Session
 
@@ -237,14 +237,14 @@ This package does not ship the master directory, its =AGENTS.md=, its opening pr
 You keep them in your own files and in the =[master]= table of the Intake configuration.
 The Intake README shows that table and an example =AGENTS.md=.
 Put =--master= in the omp command of the =[master]= table.
-Then omp runs the Master Session in master mode: it refuses file changes and waits, so each =oi= call runs as a background =bash= call.
+Then omp runs the Master Session in master mode: it refuses file changes and waits, so each =oa= call runs as a background =bash= call.
 
 Setup in Emacs:
 
-1. Set =omp-ide-intake-url= and =omp-ide-intake-client=, as for pull.
-2. Run =M-x omp-ide-master=.
+1. Set =omp-ade-intake-url= and =omp-ade-intake-client=, as for pull.
+2. Run =M-x omp-ade-master=.
 
-The command needs the URL, the =curl= program, and a readable =omp-ide-intake-token-file=, and gives an error without them.
+The command needs the URL, the =curl= program, and a readable =omp-ade-intake-token-file=, and gives an error without them.
 It asks the Intake for the one Master Session.
 When the Master Session runs and is attached, the command shows it.
 Otherwise the command checks the Launch every second, for up to 45 seconds.
@@ -254,29 +254,29 @@ When the Intake cannot be reached, answers with an error, or the Launch fails, t
 
 Emacs reads two zmx labels that the Intake sets:
 
-- =oi-role=master= marks the Master Session.
+- =oa-role=master= marks the Master Session.
   The Session manager shows it under one =Master= heading, before all Project groups.
   A disconnected Master Session row keeps the mark after an Emacs restart.
   A name or a directory never marks a Session.
-- =oi-origin=master= marks a Worker Session.
-  Emacs attaches it but never moves the focus to it, whatever =omp-ide-switch-on-spawn= says.
+- =oa-origin=master= marks a Worker Session.
+  Emacs attaches it but never moves the focus to it, whatever =omp-ade-switch-on-spawn= says.
   So your chat with the Master Session is not interrupted.
-  The same holds for a Sibling Session that the Master Session starts with =/spawn= or its spawn tool (its =oi-parent= label names the Master Session).
+  The same holds for a Sibling Session that the Master Session starts with =/spawn= or its spawn tool (its =oa-parent= label names the Master Session).
 
 When the =[master]= table sets =confirm = true=, the Intake holds each Worker Session Launch until you answer.
-With =omp-ide-intake-mode= on, Emacs shows one message for each held Launch.
-Run =M-x omp-ide-intake-confirm=, choose the Launch, read its full prompt, and answer yes to start it or no to refuse it.
+With =omp-ade-intake-mode= on, Emacs shows one message for each held Launch.
+Run =M-x omp-ade-intake-confirm=, choose the Launch, read its full prompt, and answer yes to start it or no to refuse it.
 The question uses only the minibuffer, so the selected window does not change.
 
 An Oh My Pi Session in master mode (=/master=) brands its terminal title =π◆= in place of =π=.
 Emacs reads this brand only for an omp Session, and it gets the mode from this brand only.
 The manager row of such a Session, and the row of the Master Session, show =◆= in the cell after the slot label (=1◆= in place of =1.=) and a violet name.
-The face is =omp-ide-manager-master-face=. It sets only the foreground, so the row keeps the background of its state.
+The face is =omp-ade-manager-master-face=. It sets only the foreground, so the row keeps the background of its state.
 The pin-order editor shows the same mark.
 A Session in master mode stays in its Project group. Only the Master Session goes under the =Master= heading.
 In the grouped view, a Session in master mode comes first in its Project group, before pins and manual order.
 A sidebar move or a pin-order editor move keeps a row on its side of the marked rows.
-Set =omp-ide-manager-master-first= to nil to keep the normal order.
+Set =omp-ade-manager-master-first= to nil to keep the normal order.
 A disconnected row keeps its last mark after an Emacs restart, until the Session reports again.
 Limit: an omp extension that sets its own title, or a native title, hides the brand, so Emacs keeps the last known mark.
 
@@ -288,9 +288,9 @@ These actions do not mean the same thing:
 |--------+--------|
 | Close the terminal window | Hide the terminal. The client and Agent continue. |
 | Kill the terminal buffer | Detach the Emacs client. The Agent continues, and the manager keeps a =[disconnected]= row. Select it or press =c= to reattach. |
-| Manager =d= or =M-x omp-ide-disconnect= | Close the client and keep a =[disconnected]= row, like a buffer kill. The Agent continues. Refuses a Session that does not run in zmx. |
+| Manager =d= or =M-x omp-ade-disconnect= | Close the client and keep a =[disconnected]= row, like a buffer kill. The Agent continues. Refuses a Session that does not run in zmx. |
 | Manager =D= or =X= | Detach the client and remove its manager row. The Agent continues. |
-| =M-x omp-ide-stop= | Ask for confirmation, then kill the zmx Session and Agent for all clients. |
+| =M-x omp-ade-stop= | Ask for confirmation, then kill the zmx Session and Agent for all clients. |
 | =zmx kill NAME= | Kill the zmx Session and Agent outside Emacs. |
 
 Use Stop only when every attached client can lose the Agent.
@@ -335,7 +335,7 @@ Start a new zmx Session when another Agent cannot refresh its editor endpoint.
 ** Emacs cannot find zmx
 
 Check =executable-find= from Emacs.
-Set =omp-ide-zmx-program= to an absolute executable path when Emacs has a different =PATH=.
+Set =omp-ade-zmx-program= to an absolute executable path when Emacs has a different =PATH=.
 
 ** A Session does not appear in an attachment list
 
@@ -346,7 +346,7 @@ Continue and resume also exclude targets that have clients or lack a client coun
 ** Bulk attachment skips a Session
 
 Check that =zmx list= reports its start directory and Agent command.
-Use =M-x omp-ide-attach= when you must supply either value.
+Use =M-x omp-ade-attach= when you must supply either value.
 
 ** The terminal works but editor integration does not
 

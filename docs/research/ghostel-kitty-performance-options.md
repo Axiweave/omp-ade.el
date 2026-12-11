@@ -98,7 +98,7 @@ The [virtual-image callback][virtual] measures the maximum placeholder count per
 row and the number of matching rows across the accessible buffer. It then applies
 per-row slices in a second full-buffer traversal.
 
-The IDE [launch configuration][launch] explicitly sets
+The ADE [launch configuration][launch] explicitly sets
 `PI_FORCE_IMAGE_PROTOCOL=kitty` for graphical OMP sessions using Ghostel.
 It sets `off` for the corresponding non-graphical case.
 This enables the image path. It does not itself perform the expensive scans.
@@ -430,7 +430,7 @@ The smallest timings contain measurement noise.
   A repeated full redraw preserved the display specification without an error.
 - Live direct probes still restored images after clearing and adjusted grid width
   from 30 to 50 pixels after a placeholder-layout change.
-- The IDE's required `./scripts/compile-and-test.sh` passed:
+- The ADE's required `./scripts/compile-and-test.sh` passed:
   797 tests passed, nine skipped, and zero unexpected results.
   The script reported dependency-obsolescence and test-macro compilation warnings.
 
@@ -483,8 +483,8 @@ It removed the advice with `unwind-protect`.
 
 | Existing buffer | Virtual callbacks per redraw | Image payload bytes per redraw |
 | --- | ---: | ---: |
-| `*omp[omp-ide.el]*` | 12 | 19,090,013 |
-| `*omp[omp-ide.el]*<2>` | 0 | 0 |
+| `*omp[omp-ade.el]*` | 12 | 19,090,013 |
+| `*omp[omp-ade.el]*<2>` | 0 | 0 |
 
 Three further consecutive redraws of the first buffer each copied exactly
 19,090,013 image bytes. The string-character allocation counter increased by
@@ -553,7 +553,7 @@ measures three redraws without placeholders.
 - All 31 Kitty tests passed in a fresh batch Emacs using the rebuilt module.
 - Zig 0.16.0 built the module with `ReleaseFast` and baseline CPU settings.
 - The changed Elisp compiled with warnings treated as errors.
-- The required IDE verification passed: 797 passed, nine skipped, zero unexpected.
+- The required ADE verification passed: 797 passed, nine skipped, zero unexpected.
   Its compilation reported existing test and dependency warnings.
 
 ### Separate graphical Emacs smoke check
@@ -752,7 +752,7 @@ Different report percentages do not establish absolute speed changes.
 
 ## Source references
 
-Paths below refer to the sibling Ghostel checkout and this IDE checkout.
+Paths below refer to the sibling Ghostel checkout and this ADE checkout.
 The bundled dependency path is specific to the inspected installation.
 Line numbers describe the inspected source and can move after later edits.
 
@@ -763,7 +763,7 @@ Line numbers describe the inspected source and can move after later edits.
 [emission]: ../../../ghostel/src/kitty_graphics.zig#L15
 [conversion]: ../../../ghostel/src/kitty_graphics.zig#L101
 [scheduling]: ../../../ghostel/lisp/ghostel.el#L4283
-[launch]: ../../omp-ide.el#L1830
+[launch]: ../../omp-ade.el#L1830
 [storage]: ../../../ghostel/zig-pkg/ghostty-1.3.2-dev-5UdBC-mtJAXcrDxuFuetC6X66XQXV8hw_7pevfmFcVKL/src/terminal/kitty/graphics_storage.zig#L74
 [c-wrapper]: ../../../ghostel/zig-pkg/ghostty-1.3.2-dev-5UdBC-mtJAXcrDxuFuetC6X66XQXV8hw_7pevfmFcVKL/src/terminal/c/kitty_graphics.zig#L51
 [link-join]: ../../../ghostel/lisp/ghostel-links.el#L334

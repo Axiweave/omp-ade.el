@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Combined compile and test check for OMP IDE
+# Combined compile and test check for OMP ADE
 # This script is used by both GitHub Actions and Claude stop hooks
 
 
@@ -153,7 +153,7 @@ TEST_FAILED=0
 if [ $COMPILE_EXIT_CODE -eq 0 ] && [ $NATIVE_COMPILE_EXIT_CODE -eq 0 ]; then
     echo "" >&2
     echo "=== Running tests ===" >&2
-    emacs -batch $LOAD_PATH --eval '(setq native-comp-enable-subr-trampolines nil)' -l ert -l omp-ide-tests.el -f ert-run-tests-batch-and-exit >&2
+    emacs -batch $LOAD_PATH --eval '(setq native-comp-enable-subr-trampolines nil)' -l ert -l omp-ade-tests.el -f ert-run-tests-batch-and-exit >&2
     TEST_EXIT_CODE=$?
 
     if [ $TEST_EXIT_CODE -eq 0 ]; then

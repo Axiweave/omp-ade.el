@@ -65,7 +65,7 @@ The request keeps the buffer object from the accept time.
 - Upgrade path: find the current Session buffer by Session id when the answer is sent.
 
 ** TODO E1: The user =C-g= wrapper also sends the marker in copy mode
-=leo/omp-ide-session-send-ctrl-g= in the user config calls =omp-ide-session-send-control-g= in every Ghostel mode.
+=leo/omp-ade-session-send-ctrl-g= in the user config calls =omp-ade-session-send-control-g= in every Ghostel mode.
 
 ** TODO A10: Nested tmux drops the editor request
 tmux 3.3 and later drop the =DCS tmux;= wrapper unless =allow-passthrough on= is set.
@@ -88,13 +88,13 @@ tramp-rpc has a Magit prefetch (=tramp-rpc-magit.el=). After =git update-index -
 It failed in 3 full suites (the second and third while I tested manager fixes that do not touch Worktree code). Each time it passed 3 of 3 times alone. It uses real shells with =sleep= and a background =attach=.
 
 ** TODO MG4: A late companion worker still splits the Agent window after the user changes the layout
-=omp-ide-manager-switch-to-session= starts a worker for =first-display=, =reattach=, or =replacement= (=omp-ide-manager.el:5147-5172=). When the worker finishes, =omp-ide-manager--display-remote-project-view= splits the Agent window if the view is not visible. The request check compares only the layout epoch, and a file visit does not advance the epoch. While the worker runs, the intent has no =:view=, so the pre-command and post-command hooks do not observe any user command either. A user who opens a file or rearranges windows during preparation still gets Magit split in afterwards.
+=omp-ade-manager-switch-to-session= starts a worker for =first-display=, =reattach=, or =replacement= (=omp-ade-manager.el:5147-5172=). When the worker finishes, =omp-ade-manager--display-remote-project-view= splits the Agent window if the view is not visible. The request check compares only the layout epoch, and a file visit does not advance the epoch. While the worker runs, the intent has no =:view=, so the pre-command and post-command hooks do not observe any user command either. A user who opens a file or rearranges windows during preparation still gets Magit split in afterwards.
 - The worker now takes about 1 s on v12mac, down from 7 s, and SAGA-sdk no longer takes 17 s (MG1 workaround). So this window is now short.
 - Upgrade path: advance the layout epoch, or mark the request stale, when a user command changes the Agent window's frame layout during preparation.
 
 * Emacs performance (live profiler reports, 2026-09-29)
 
-These items stay open after the 2026-09-29 fixes. Those fixes removed the Spacemacs frame title (5.5% CPU), the per-dispatch tramp-rpc version check (3-7% of allocation), the =format-spec= call in the ghostel title (3.2% CPU), =locate-library= in the =use-package= =:ensure= advice (41.9% CPU in one profile), and the =better-jumper= data in saved oi-manager layouts.
+These items stay open after the 2026-09-29 fixes. Those fixes removed the Spacemacs frame title (5.5% CPU), the per-dispatch tramp-rpc version check (3-7% of allocation), the =format-spec= call in the ghostel title (3.2% CPU), =locate-library= in the =use-package= =:ensure= advice (41.9% CPU in one profile), and the =better-jumper= data in saved oa-manager layouts.
 
 ** TODO PR1: =ghostel--pixel-anchor= costs about 5% of CPU samples
 Each ghostel redraw calls =window-text-pixel-size= from =ghostel--pixel-anchor= (=site-lisp/ghostel/lisp/ghostel.el:4820=). It was 4.5% self in the 03:41 profile and 4.8% (434 of 9115 samples) after the fixes. The cost is Emacs layout, not Lisp.
@@ -102,8 +102,8 @@ Each ghostel redraw calls =window-text-pixel-size= from =ghostel--pixel-anchor= 
 - =ghostel-window-padding-balance= is =top=, so the loop over the other windows does not run.
 - Upgrade path: skip anchors while output streams faster than the display can show, or measure fewer lines.
 
-** TODO PR2: omp-ide always runs uncompiled
-=scripts/compile-and-test.sh= deletes all =.elc= and =.eln= files after each run. Emacs loads the =.el= files, and native compilation never starts, because it needs an =.elc= file. The hot functions =omp-ide-manager--save-state= and =omp-ide-session-idle--filter-advice= run in the interpreter.
+** TODO PR2: omp-ade always runs uncompiled
+=scripts/compile-and-test.sh= deletes all =.elc= and =.eln= files after each run. Emacs loads the =.el= files, and native compilation never starts, because it needs an =.elc= file. The hot functions =omp-ade-manager--save-state= and =omp-ade-session-idle--filter-advice= run in the interpreter.
 - Upgrade path: keep the =.elc= files after the test run, or compile to a separate directory. =load-prefer-newer= is now =t= in the dotfiles, so an edited =.el= file wins over an older =.elc= file.
 
 ** TODO PR3: Old saved layouts keep their =better-jumper= data until the next capture

@@ -4,9 +4,9 @@ Status: accepted (2026-08-28)
 
 Agent processes die with Emacs, and a terminal user cannot reach an
 agent that Emacs started. We adopt zmx as an opt-in process owner
-(`omp-ide-use-zmx`, default nil): Emacs wraps the built CLI
+(`omp-ade-use-zmx`, default nil): Emacs wraps the built CLI
 command in `zmx attach <name> <cmd>` and becomes one attach client
-among several. Names follow `oi-<agent>-<project>-<id-short>` with a
+among several. Names follow `oa-<agent>-<project>-<id-short>` with a
 configurable prefix.
 
 ## Considered options
@@ -24,10 +24,10 @@ configurable prefix.
 - Stop semantics invert: killing a buffer or exiting Emacs detaches
   and leaves the process running. Only the explicit stop command runs
   `zmx kill`, after a prompt naming the session.
-- Terminal-launched sessions are adoptable: `omp-ide-attach`
+- Terminal-launched sessions are adoptable: `omp-ade-attach`
   reads `zmx list` (fields include `start_dir` and `cmd`), infers the
   CLI type from `cmd`, takes the directory from `start_dir`, and mints
-  a fresh session-id. On session start, matching `oi-<agent>-<project>-*`
+  a fresh session-id. On session start, matching `oa-<agent>-<project>-*`
   sessions are offered for reattach via completing-read, with a
   "create new" option.
 - Environment is frozen at zmx-session creation. Attaching from a

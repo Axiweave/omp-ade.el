@@ -1,4 +1,4 @@
-;;; omp-ide-zmx.el --- zmx-backed persistent sessions -*- lexical-binding: t; -*-
+;;; omp-ade-zmx.el --- zmx-backed persistent sessions -*- lexical-binding: t; -*-
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -16,7 +16,7 @@
 ;;; Commentary:
 
 ;; Thin adapter around the external `zmx' terminal-session backend.
-;; When `omp-ide-use-zmx' is non-nil, agent CLIs run inside a
+;; When `omp-ade-use-zmx' is non-nil, agent CLIs run inside a
 ;; zmx session (`zmx attach NAME CMD...'), so the agent process
 ;; survives buffer kills and Emacs restarts and any terminal can
 ;; reattach.  Emacs is one attach client among several; zmx owns the
@@ -25,7 +25,7 @@
 ;; zmx is an optional external binary: this file never requires it at
 ;; load time and signals a `user-error' at the point of use when it is
 ;; missing.  All subprocess traffic funnels through
-;; `omp-ide-zmx--call' so tests can mock one function.
+;; `omp-ade-zmx--call' so tests can mock one function.
 
 ;;; Code:
 
@@ -34,14 +34,14 @@
 (require 'subr-x)
 (require 'url-util)
 
-(defvar omp-ide-agent-definitions)
-(defvar omp-ide-cli-path)
-(declare-function omp-ide--cli-type-for-command "omp-ide" (command))
+(defvar omp-ade-agent-definitions)
+(defvar omp-ade-cli-path)
+(declare-function omp-ade--cli-type-for-command "omp-ade" (command))
 
-(defcustom omp-ide-use-zmx nil
+(defcustom omp-ade-use-zmx nil
   "When non-nil, run agent CLIs inside zmx sessions.
 The agent process then survives buffer kills and Emacs exits.
-Killing a session buffer only detaches; use `omp-ide-stop'
+Killing a session buffer only detaches; use `omp-ade-stop'
 to kill the underlying zmx session.
 
 Note: environment variables (for example MCP/SSE ports) are frozen
@@ -49,19 +49,19 @@ when the zmx session is created.  Reattaching from another Emacs
 instance or a terminal keeps the original environment, so port-based
 integrations break after such a switch."
   :type 'boolean
-  :group 'omp-ide)
+  :group 'omp-ade)
 
-(defcustom omp-ide-zmx-program "zmx"
+(defcustom omp-ade-zmx-program "zmx"
   "Name or path of the zmx executable."
   :type 'string
-  :group 'omp-ide)
+  :group 'omp-ade)
 
-(defcustom omp-ide-zmx-session-prefix "oi-"
+(defcustom omp-ade-zmx-session-prefix "oa-"
   "Leading component of generated zmx session names."
   :type 'string
-  :group 'omp-ide)
+  :group 'omp-ade)
 
-(defcustom omp-ide-remote-hosts nil
+(defcustom omp-ade-remote-hosts nil
   "SSH destinations available for explicit remote Agent attachment.
 SSH configuration supplies authentication, ports, and jump hosts.
 The package never discovers destinations.
@@ -72,9 +72,9 @@ may also connect on first managed display or explicit layout reset.
 Startup, ordinary refresh, rendering, and other navigation never
 connect."
   :type '(repeat string)
-  :group 'omp-ide)
+  :group 'omp-ade)
 
-(defcustom omp-ide-remote-launch-config nil
+(defcustom omp-ade-remote-launch-config nil
   "Remote Agent launch settings keyed by exact configured host.
 Each value is a property list with optional `:executable', `:args',
 and `:environment'.  Environment entries use Emacs's NAME=VALUE
@@ -83,65 +83,65 @@ fresh Agents.  The default executable is the globally selected
 Agent's standard command.  Remote arguments and environment entries
 default to empty lists, without local CLI or MCP settings."
   :type '(alist :key-type string :value-type plist)
-  :group 'omp-ide)
+  :group 'omp-ade)
 
-(defconst omp-ide-zmx--ssh-options
+(defconst omp-ade-zmx--ssh-options
   '("-o" "BatchMode=yes" "-o" "StrictHostKeyChecking=yes"
     "-o" "ConnectTimeout=10" "-o" "ConnectionAttempts=1"
     "-o" "RemoteCommand=none")
   "SSH options shared by control requests and terminal attachment.")
 
-(defun omp-ide-zmx--valid-host-p (host)
+(defun omp-ade-zmx--valid-host-p (host)
   "Return non-nil if HOST is a safe SSH destination string."
   (and (stringp host) (not (string-empty-p host))
        (not (string-prefix-p "-" host))
        (not (string-match-p "[[:space:][:cntrl:]]" host))))
 
-(defun omp-ide-zmx--validate-host (host)
+(defun omp-ade-zmx--validate-host (host)
   "Reject unsafe or unconfigured HOST before dispatch."
-  (unless (omp-ide-zmx--valid-host-p host)
+  (unless (omp-ade-zmx--valid-host-p host)
     (user-error "Invalid SSH destination: %S" host))
-  (unless (member host omp-ide-remote-hosts)
-    (user-error "Host %s is not configured in `omp-ide-remote-hosts'" host))
+  (unless (member host omp-ade-remote-hosts)
+    (user-error "Host %s is not configured in `omp-ade-remote-hosts'" host))
   host)
 
-(defun omp-ide-zmx--valid-name-p (name)
+(defun omp-ade-zmx--valid-name-p (name)
   "Return non-nil if NAME identifies one exact zmx target."
   (and (stringp name) (not (string-empty-p name))
        (not (string-prefix-p "-" name)) (not (equal name "."))
        (not (string-suffix-p "*" name))
        (not (string-match-p "[/[:cntrl:]]" name))))
 
-(defun omp-ide-zmx--package-name-p (name)
+(defun omp-ade-zmx--package-name-p (name)
   "Return non-nil if NAME is a valid zmx name this package generated.
-Such a name starts with `omp-ide-zmx-session-prefix'."
-  (and (omp-ide-zmx--valid-name-p name)
-       (string-prefix-p omp-ide-zmx-session-prefix name)))
+Such a name starts with `omp-ade-zmx-session-prefix'."
+  (and (omp-ade-zmx--valid-name-p name)
+       (string-prefix-p omp-ade-zmx-session-prefix name)))
 
-(defun omp-ide-zmx--validate-name (name)
+(defun omp-ade-zmx--validate-name (name)
   "Reject NAME if zmx could interpret it as anything but one target."
-  (unless (omp-ide-zmx--valid-name-p name)
+  (unless (omp-ade-zmx--valid-name-p name)
     (user-error "Unsupported zmx session name: %S" name))
   name)
 
-(defun omp-ide-zmx--valid-directory-p (directory)
+(defun omp-ade-zmx--valid-directory-p (directory)
   "Return non-nil if DIRECTORY is absolute remote path metadata."
   (and (stringp directory) (string-prefix-p "/" directory)
        (not (string-match-p "[[:cntrl:]\u007f-\u009f]" directory))))
 
-(defun omp-ide-zmx--quote (argument)
+(defun omp-ade-zmx--quote (argument)
   "Quote ARGUMENT for a POSIX shell without expansion."
   (concat "'" (replace-regexp-in-string "'" "'\\''" argument t t) "'"))
 
-(defun omp-ide-zmx--remote-command (args)
+(defun omp-ade-zmx--remote-command (args)
   "Return a POSIX command for remote zmx ARGS."
   (concat "exec "
-          (mapconcat #'omp-ide-zmx--quote
+          (mapconcat #'omp-ade-zmx--quote
                      (append '("env" "-u" "ZMX_SESSION"
                                "-u" "ZMX_SESSION_PREFIX" "zmx") args)
                      " ")))
 
-(defun omp-ide-zmx--run-remote-command
+(defun omp-ade-zmx--run-remote-command
     (host operation command callback &optional name coding output-limit)
   "Run remote COMMAND on HOST under OPERATION and return the owned process.
 Call CALLBACK once with :host, :operation, :process, :status, :stdout,
@@ -155,9 +155,9 @@ the stdout buffer is also made unibyte so bytes round-trip exactly.
 OUTPUT-LIMIT, when non-nil, truncates retained stdout to that many
 bytes and ends the process as soon as it is exceeded, reporting
 :overflow instead of waiting out the full deadline."
-  (omp-ide-zmx--validate-host host)
-  (let ((stdout (generate-new-buffer " *oi-remote-output*"))
-        (stderr (generate-new-buffer " *oi-remote-error*"))
+  (omp-ade-zmx--validate-host host)
+  (let ((stdout (generate-new-buffer " *oa-remote-output*"))
+        (stderr (generate-new-buffer " *oa-remote-error*"))
         (default-directory temporary-file-directory)
         process stderr-process timer completed overflow)
     (when coding (with-current-buffer stdout (set-buffer-multibyte nil)))
@@ -167,7 +167,7 @@ bytes and ends the process as soon as it is exceeded, reporting
            (unless completed
              (setq completed t)
              (when timer (cancel-timer timer))
-             (let* ((timeout (process-get proc 'oi-timeout))
+             (let* ((timeout (process-get proc 'oa-timeout))
                     (outcome
                      (list :host host :operation operation :process proc
                            :status (process-exit-status proc)
@@ -189,16 +189,16 @@ bytes and ends the process as soon as it is exceeded, reporting
           (progn
             (setq stderr-process
                   (apply #'make-pipe-process
-                         :name "oi-remote-stderr" :buffer stderr
+                         :name "oa-remote-stderr" :buffer stderr
                          :noquery t :sentinel #'ignore
                          (when coding (list :coding coding))))
             (setq process
                   (apply #'make-process
-                         :name (or name "omp-ide-remote")
+                         :name (or name "omp-ade-remote")
                          :buffer stdout :stderr stderr-process :noquery t
                          :connection-type 'pipe
                          :command (append '("ssh" "-T" "-n")
-                                          omp-ide-zmx--ssh-options
+                                          omp-ade-zmx--ssh-options
                                           (list host command))
                          :sentinel
                          (lambda (proc _event)
@@ -221,7 +221,7 @@ bytes and ends the process as soon as it is exceeded, reporting
                    30 nil
                    (lambda ()
                      (unless completed
-                       (process-put process 'oi-timeout t)
+                       (process-put process 'oa-timeout t)
                        (delete-process process)
                        (finish process)))))
             process)
@@ -233,32 +233,32 @@ bytes and ends the process as soon as it is exceeded, reporting
          (when (buffer-live-p stderr) (kill-buffer stderr))
          (user-error "Cannot start SSH for %s: %s" host (error-message-string err)))))))
 
-(defun omp-ide-zmx--call-remote (host args callback &optional name)
+(defun omp-ade-zmx--call-remote (host args callback &optional name)
   "Run remote zmx ARGS on HOST and return the owned SSH process.
 Call CALLBACK once with :host, :operation, :process, :status,
 :stdout, :stderr, :cancelled, :timeout, and :overflow.  NAME
 optionally identifies this request.  The total deadline is thirty
 seconds.  No request retries."
   (when (member (car args) '("attach" "kill"))
-    (omp-ide-zmx--validate-name (car (last args))))
-  (omp-ide-zmx--run-remote-command
-   host (car args) (omp-ide-zmx--remote-command args) callback name))
+    (omp-ade-zmx--validate-name (car (last args))))
+  (omp-ade-zmx--run-remote-command
+   host (car args) (omp-ade-zmx--remote-command args) callback name))
 
 ;;; Remote command execution
 
-(defun omp-ide-zmx--valid-argument-p (value)
+(defun omp-ade-zmx--valid-argument-p (value)
   "Return non-nil if VALUE is safe to quote as one literal remote token.
 Only a control character makes an otherwise arbitrary string unsafe
-for `omp-ide-zmx--quote' to carry across the wire."
+for `omp-ade-zmx--quote' to carry across the wire."
   (and (stringp value) (not (string-match-p "[[:cntrl:]\u007f-\u009f]" value))))
 
-(defun omp-ide-zmx--copy-environment (environment)
+(defun omp-ade-zmx--copy-environment (environment)
   "Validate and copy literal NAME=VALUE entries from ENVIRONMENT."
   (unless (proper-list-p environment)
     (user-error "The remote launch environment must be a list"))
   (let (names result)
     (dolist (entry environment)
-      (unless (and (omp-ide-zmx--valid-argument-p entry)
+      (unless (and (omp-ade-zmx--valid-argument-p entry)
                    (string-match "\\`\\([A-Za-z_][A-Za-z0-9_]*\\)=" entry)
                    (not (member (match-string 1 entry)
                                 '("ZMX_SESSION" "ZMX_SESSION_PREFIX")))
@@ -268,21 +268,21 @@ for `omp-ide-zmx--quote' to carry across the wire."
       (push (copy-sequence entry) result))
     (nreverse result)))
 
-(defun omp-ide-zmx--remote-launch-spec (host)
+(defun omp-ade-zmx--remote-launch-spec (host)
   "Return validated, copied remote Agent settings for HOST."
-  (omp-ide-zmx--validate-host host)
-  (require 'omp-ide)
+  (omp-ade-zmx--validate-host host)
+  (require 'omp-ade)
   (let* ((config
-          (cdr (assoc host (default-value 'omp-ide-remote-launch-config))))
+          (cdr (assoc host (default-value 'omp-ade-remote-launch-config))))
          (cli-type
-          (omp-ide--cli-type-for-command
-           (default-value 'omp-ide-cli-path)))
+          (omp-ade--cli-type-for-command
+           (default-value 'omp-ade-cli-path)))
          (executable (or (plist-get config :executable) (symbol-name cli-type)))
          (args (plist-get config :args))
          (shell (plist-get config :shell))
          (shell-args (plist-get config :shell-args))
          (environment
-          (omp-ide-zmx--copy-environment
+          (omp-ade-zmx--copy-environment
            (plist-get config :environment)))
          (fields config)
          seen)
@@ -296,11 +296,11 @@ for `omp-ide-zmx--quote' to carry across the wire."
                      (not (memq key seen)))
           (user-error "The remote Agent override contains an unknown or duplicate key"))
         (push key seen)))
-    (unless (and (omp-ide-zmx--valid-argument-p executable)
+    (unless (and (omp-ade-zmx--valid-argument-p executable)
                  (not (string-empty-p executable))
                  (not (string-prefix-p "-" executable))
                  (proper-list-p args)
-                 (cl-every #'omp-ide-zmx--valid-argument-p args))
+                 (cl-every #'omp-ade-zmx--valid-argument-p args))
       (user-error "The remote Agent executable or argument list is invalid"))
     (let ((has-shell (not (null (memq :shell seen))))
           (has-shell-args (not (null (memq :shell-args seen)))))
@@ -309,10 +309,10 @@ for `omp-ide-zmx--quote' to carry across the wire."
       (when (and (memq :environment seen) (not has-shell))
         (user-error "The remote launch environment requires a configured shell"))
       (when has-shell
-        (unless (and (omp-ide-zmx--valid-directory-p shell)
+        (unless (and (omp-ade-zmx--valid-directory-p shell)
                      (consp shell-args)
                      (proper-list-p shell-args)
-                     (cl-every #'omp-ide-zmx--valid-argument-p shell-args))
+                     (cl-every #'omp-ade-zmx--valid-argument-p shell-args))
           (user-error "The remote shell executable or argument list is invalid")))
       (append
        (list :cli-type cli-type
@@ -324,30 +324,30 @@ for `omp-ide-zmx--quote' to carry across the wire."
             (list :shell (copy-sequence shell)
                   :shell-args (mapcar #'copy-sequence shell-args)))))))
 
-(defun omp-ide-zmx--exec-command (program argv &optional directory)
+(defun omp-ade-zmx--exec-command (program argv &optional directory)
   "Return a POSIX command running PROGRAM with literal ARGV.
 `cd' into DIRECTORY first when non-nil, aborting before PROGRAM runs
-if that `cd' fails.  Quote every token with `omp-ide-zmx--quote'
+if that `cd' fails.  Quote every token with `omp-ade-zmx--quote'
 so ARGV reaches PROGRAM exactly as given and never resumes as shell
 syntax."
   (concat
-   (if directory (concat "cd " (omp-ide-zmx--quote directory) " && ") "")
+   (if directory (concat "cd " (omp-ade-zmx--quote directory) " && ") "")
    "exec "
-   (mapconcat #'omp-ide-zmx--quote (cons program argv) " ")))
+   (mapconcat #'omp-ade-zmx--quote (cons program argv) " ")))
 
-(defun omp-ide-zmx--login-command
+(defun omp-ade-zmx--login-command
     (command shell shell-args &optional environment)
   "Wrap COMMAND with SHELL, SHELL-ARGS, and ENVIRONMENT when configured."
   (if shell
       (concat
        "exec "
-       (mapconcat #'omp-ide-zmx--quote
+       (mapconcat #'omp-ade-zmx--quote
                   (append (and environment (cons "env" environment))
                           (list shell) shell-args (list command))
                   " "))
     command))
 
-(defun omp-ide-zmx-remote-exec
+(defun omp-ade-zmx-remote-exec
     (host operation program argv callback &optional directory name output-limit)
   "Run literal PROGRAM with ARGV on HOST and return the owned process.
 Reject HOST before any process starts when it is unsafe or
@@ -362,45 +362,45 @@ any process is created.
 
 Call CALLBACK once with :host, :operation, :process, :status,
 :stdout, :stderr, :cancelled, :timeout, and :overflow, exactly as
-`omp-ide-zmx--run-remote-command' produces them.  NAME
+`omp-ade-zmx--run-remote-command' produces them.  NAME
 optionally identifies this request.  OUTPUT-LIMIT bounds retained
 stdout.  The total deadline is thirty seconds and cancellation is
 `delete-process' on the returned process, both unchanged from that
 transport."
-  (omp-ide-zmx--validate-host host)
-  (unless (and (omp-ide-zmx--valid-argument-p program)
+  (omp-ade-zmx--validate-host host)
+  (unless (and (omp-ade-zmx--valid-argument-p program)
                (not (string-empty-p program))
                (not (string-prefix-p "-" program)))
     (user-error "Host %s remote-exec has an invalid program: %S" host program))
   (unless (and (proper-list-p argv)
-               (seq-every-p #'omp-ide-zmx--valid-argument-p argv))
+               (seq-every-p #'omp-ade-zmx--valid-argument-p argv))
     (user-error "Host %s remote-exec has invalid arguments: %S" host argv))
-  (when (and directory (not (omp-ide-zmx--valid-directory-p directory)))
+  (when (and directory (not (omp-ade-zmx--valid-directory-p directory)))
     (user-error "Host %s remote-exec has an invalid directory: %S" host directory))
-  (omp-ide-zmx--run-remote-command
-   host operation (omp-ide-zmx--exec-command program argv directory)
+  (omp-ade-zmx--run-remote-command
+   host operation (omp-ade-zmx--exec-command program argv directory)
    callback name nil output-limit))
 
 ;;; Remote Git metadata
 
-(defconst omp-ide-zmx--metadata-version "oi-git-metadata-v1"
+(defconst omp-ade-zmx--metadata-version "oa-git-metadata-v1"
   "Wire-format version tag for the remote Git metadata probe.")
 
-(defconst omp-ide-zmx--metadata-max-directories 32
+(defconst omp-ade-zmx--metadata-max-directories 32
   "Maximum directories accepted in one remote metadata batch.")
 
-(defconst omp-ide-zmx--metadata-max-command-bytes 16384
+(defconst omp-ade-zmx--metadata-max-command-bytes 16384
   "Maximum byte size of one remote metadata command.")
 
-(defconst omp-ide-zmx--metadata-max-stdout-bytes 1048576
+(defconst omp-ade-zmx--metadata-max-stdout-bytes 1048576
   "Maximum stdout bytes retained from one remote metadata batch.")
 
-(defun omp-ide-zmx--metadata-script (directories)
+(defun omp-ade-zmx--metadata-script (directories)
   "Return the POSIX shell source probing DIRECTORIES for Git metadata.
 Only ever runs `cd', `git rev-parse', and `git symbolic-ref' inside a
 subshell per directory: no writes, no remote temporary files, no
 other filesystem mutation.  Output is the NUL-delimited wire format
-validated by `omp-ide-zmx--parse-metadata'."
+validated by `omp-ade-zmx--parse-metadata'."
   (concat
    "unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR CDPATH
 LC_ALL=C
@@ -418,10 +418,10 @@ emit_git() { emit \"git\" \"$common_abs\" \"$project\" \"$worktree\" \"$branch\"
 
 "
    "printf '%s\\000%s\\000' "
-   (omp-ide-zmx--quote omp-ide-zmx--metadata-version) " "
-   (omp-ide-zmx--quote (number-to-string (length directories))) "\n"
+   (omp-ade-zmx--quote omp-ade-zmx--metadata-version) " "
+   (omp-ade-zmx--quote (number-to-string (length directories))) "\n"
    "i=0\n"
-   "for dir in " (mapconcat #'omp-ide-zmx--quote directories " ") "; do\n"
+   "for dir in " (mapconcat #'omp-ade-zmx--quote directories " ") "; do\n"
    "  (
     if ! cd \"$dir\" 2>/dev/null; then
       emit_error \"cannot enter the requested directory\"
@@ -482,19 +482,19 @@ Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\")
    "  i=$((i + 1))\n"
    "done\n"))
 
-(defun omp-ide-zmx--metadata-command (directories)
+(defun omp-ade-zmx--metadata-command (directories)
   "Return the remote command probing DIRECTORIES under an explicit `sh -c'.
 Explicit `sh -c' keeps the probe POSIX regardless of the remote
 user's login shell; a login shell that cannot even parse this single
 quoted argument fails closed instead of weakening quoting."
-  (concat "sh -c " (omp-ide-zmx--quote
-                    (omp-ide-zmx--metadata-script directories))))
+  (concat "sh -c " (omp-ade-zmx--quote
+                    (omp-ade-zmx--metadata-script directories))))
 
-(defun omp-ide-zmx--metadata-command-size (directories)
+(defun omp-ade-zmx--metadata-command-size (directories)
   "Return the byte size of the remote command probing DIRECTORIES."
-  (string-bytes (omp-ide-zmx--metadata-command directories)))
+  (string-bytes (omp-ade-zmx--metadata-command directories)))
 
-(defun omp-ide-zmx--metadata-utf8 (bytes)
+(defun omp-ade-zmx--metadata-utf8 (bytes)
   "Decode BYTES as strict UTF-8, or return nil for invalid scalar values.
 Emacs can decode values above Unicode's maximum code point."
   (let ((decoded (decode-coding-string bytes 'utf-8 t)))
@@ -503,29 +503,29 @@ Emacs can decode values above Unicode's maximum code point."
                       decoded)
       decoded)))
 
-(defun omp-ide-zmx--metadata-clean-p (text)
+(defun omp-ade-zmx--metadata-clean-p (text)
   "Return non-nil if TEXT has no control character."
   (not (string-match-p "[[:cntrl:]\u007f-\u009f]" text)))
 
-(defun omp-ide-zmx--metadata-fields (host stdout)
+(defun omp-ade-zmx--metadata-fields (host stdout)
   "Return HOST's STDOUT split into validated, UTF-8-decoded NUL fields.
 Signal a `user-error' when STDOUT is empty, missing its final NUL
 delimiter, or contains a field that is not valid UTF-8."
   (unless (and (> (length stdout) 0) (eq (aref stdout (1- (length stdout))) 0))
     (user-error "Host %s metadata response is empty or missing its final delimiter" host))
   (mapcar (lambda (field)
-            (or (omp-ide-zmx--metadata-utf8 field)
+            (or (omp-ade-zmx--metadata-utf8 field)
                 (user-error "Host %s metadata response contains invalid UTF-8" host)))
           (split-string (substring stdout 0 -1) (string 0))))
 
-(defun omp-ide-zmx--metadata-canonical-path-p (path)
+(defun omp-ade-zmx--metadata-canonical-path-p (path)
   "Return non-nil if PATH has canonical absolute syntax, without filesystem access."
-  (and (omp-ide-zmx--valid-directory-p path)
+  (and (omp-ade-zmx--valid-directory-p path)
        (or (equal path "/")
            (not (string-match-p
                  "\\(?:/\\.\\.?\\(?:/\\|\\'\\)\\|//\\|/\\'\\)" path)))))
 
-(defun omp-ide-zmx--metadata-validate-record
+(defun omp-ade-zmx--metadata-validate-record
     (host directory kind common project worktree branch diagnostic)
   "Validate one record's fields for DIRECTORY on HOST and return its plist.
 KIND, COMMON, PROJECT, WORKTREE, BRANCH, and DIAGNOSTIC are the raw
@@ -533,17 +533,17 @@ decoded wire fields.  Signal a `user-error' for any forbidden,
 missing, or malformed field for KIND."
   (pcase kind
     ("git"
-     (unless (omp-ide-zmx--metadata-canonical-path-p common)
+     (unless (omp-ade-zmx--metadata-canonical-path-p common)
        (user-error "Host %s Git record for %s has an invalid common directory"
                    host directory))
-     (unless (omp-ide-zmx--metadata-canonical-path-p project)
+     (unless (omp-ade-zmx--metadata-canonical-path-p project)
        (user-error "Host %s Git record for %s has an invalid project path"
                    host directory))
      (unless (or (string-empty-p worktree)
-                 (omp-ide-zmx--metadata-canonical-path-p worktree))
+                 (omp-ade-zmx--metadata-canonical-path-p worktree))
        (user-error "Host %s Git record for %s has an invalid worktree path"
                    host directory))
-     (unless (omp-ide-zmx--metadata-clean-p branch)
+     (unless (omp-ade-zmx--metadata-clean-p branch)
        (user-error "Host %s Git record for %s has an invalid branch name"
                    host directory))
      (unless (string-empty-p diagnostic)
@@ -568,21 +568,21 @@ missing, or malformed field for KIND."
        (user-error "Host %s error record for %s carries a forbidden field"
                    host directory))
      (unless (and (not (string-empty-p diagnostic))
-                  (omp-ide-zmx--metadata-clean-p diagnostic))
+                  (omp-ade-zmx--metadata-clean-p diagnostic))
        (user-error "Host %s error record for %s has an invalid diagnostic"
                    host directory))
      (list :kind 'error :host host :directory directory :diagnostic diagnostic))
     (_ (user-error "Host %s metadata record for %s has an unknown kind: %s"
                    host directory kind))))
 
-(defun omp-ide-zmx--parse-metadata (host directories stdout)
+(defun omp-ade-zmx--parse-metadata (host directories stdout)
   "Validate and parse STDOUT as HOST's Git metadata for DIRECTORIES.
 Return one plist per directory in DIRECTORIES' order.  Signal a
 `user-error' for any framing, encoding, count, index, kind, or field
 violation.  Never return a partial result."
   (let* ((count (length directories))
-         (fields (omp-ide-zmx--metadata-fields host stdout)))
-    (unless (equal (nth 0 fields) omp-ide-zmx--metadata-version)
+         (fields (omp-ade-zmx--metadata-fields host stdout)))
+    (unless (equal (nth 0 fields) omp-ade-zmx--metadata-version)
       (user-error "Host %s metadata response has an unrecognized version" host))
     (unless (equal (nth 1 fields) (number-to-string count))
       (user-error "Host %s metadata response count does not match the request" host))
@@ -596,90 +596,90 @@ violation.  Never return a partial result."
           (unless (equal index (number-to-string position))
             (user-error "Host %s metadata record %d has index %s, expected %d"
                         host position index position))
-          (push (omp-ide-zmx--metadata-validate-record
+          (push (omp-ade-zmx--metadata-validate-record
                  host directory kind common project worktree branch diagnostic)
                 records)
           (setq position (1+ position)))))))
 
-(defun omp-ide-zmx--metadata-failure (host outcome)
+(defun omp-ade-zmx--metadata-failure (host outcome)
   "Return a corrective error string for HOST's metadata OUTCOME."
   (cond
    ((plist-get outcome :overflow)
     (format "Host %s metadata response exceeded %d bytes"
-            host omp-ide-zmx--metadata-max-stdout-bytes))
+            host omp-ade-zmx--metadata-max-stdout-bytes))
    ((plist-get outcome :timeout) (format "Host %s timed out running the metadata probe" host))
    ((plist-get outcome :cancelled) (format "Host %s cancelled the metadata probe" host))
    (t (let ((detail (string-trim (or (plist-get outcome :stderr) ""))))
         (format "Host %s metadata probe failed (status %s)%s" host (plist-get outcome :status)
                 (if (string-empty-p detail) "" (format ": %s" detail)))))))
 
-(defun omp-ide-zmx--query-remote-metadata (host directories callback &optional name)
+(defun omp-ade-zmx--query-remote-metadata (host directories callback &optional name)
   "Query HOST for Git metadata of DIRECTORIES and return the owned process.
 Reject the request before dispatch, as a `user-error', when HOST is
 unsafe or unconfigured, DIRECTORIES has more than
-`omp-ide-zmx--metadata-max-directories' entries, any entry is
+`omp-ade-zmx--metadata-max-directories' entries, any entry is
 not an absolute path without control characters, or the resulting
-command exceeds `omp-ide-zmx--metadata-max-command-bytes'.
+command exceeds `omp-ade-zmx--metadata-max-command-bytes'.
 This adapter never filters or reindexes DIRECTORIES: a passing batch
 dispatches every entry together, and only the remote probe may
 report an individual directory as an `error' wire record.
 
 Call CALLBACK once with :host, :operation \"git-metadata\", :process,
 :status, :stdout, :stderr, :cancelled, :timeout, and either :records
-\(a list of plists from `omp-ide-zmx--parse-metadata', ordered
+\(a list of plists from `omp-ade-zmx--parse-metadata', ordered
 like DIRECTORIES\) on success, or :error \(a string\) on failure.
 NAME optionally identifies this request."
-  (omp-ide-zmx--validate-host host)
-  (unless (<= (length directories) omp-ide-zmx--metadata-max-directories)
+  (omp-ade-zmx--validate-host host)
+  (unless (<= (length directories) omp-ade-zmx--metadata-max-directories)
     (user-error "Host %s metadata request has too many directories: %d"
                 host (length directories)))
   (dolist (directory directories)
-    (unless (omp-ide-zmx--valid-directory-p directory)
+    (unless (omp-ade-zmx--valid-directory-p directory)
       (user-error "Host %s metadata request has an invalid directory: %S"
                   host directory)))
-  (let ((command (omp-ide-zmx--metadata-command directories)))
-    (unless (<= (string-bytes command) omp-ide-zmx--metadata-max-command-bytes)
+  (let ((command (omp-ade-zmx--metadata-command directories)))
+    (unless (<= (string-bytes command) omp-ade-zmx--metadata-max-command-bytes)
       (user-error "Host %s metadata request command is too large: %d bytes"
                   host (string-bytes command)))
-    (omp-ide-zmx--run-remote-command
+    (omp-ade-zmx--run-remote-command
      host "git-metadata" command
      (lambda (outcome)
        (funcall
         callback
         (if (and (not (plist-get outcome :overflow))
-                 (omp-ide-zmx--remote-request-ok-p outcome))
+                 (omp-ade-zmx--remote-request-ok-p outcome))
             (condition-case err
                 (append outcome
-                        (list :records (omp-ide-zmx--parse-metadata
+                        (list :records (omp-ade-zmx--parse-metadata
                                         host directories (plist-get outcome :stdout))))
               (user-error (append outcome (list :error (error-message-string err)))))
-          (append outcome (list :error (omp-ide-zmx--metadata-failure host outcome))))))
-     name 'no-conversion omp-ide-zmx--metadata-max-stdout-bytes)))
+          (append outcome (list :error (omp-ade-zmx--metadata-failure host outcome))))))
+     name 'no-conversion omp-ade-zmx--metadata-max-stdout-bytes)))
 
-(defvar omp-ide-zmx--pending-name nil
+(defvar omp-ade-zmx--pending-name nil
   "zmx session name for the terminal being created, or nil.
 Let-bound around terminal creation by the session layer.")
 
-(defvar omp-ide-zmx--pending-attach-only nil
+(defvar omp-ade-zmx--pending-attach-only nil
   "Non-nil when the pending zmx launch reattaches without a command.
-Let-bound together with `omp-ide-zmx--pending-name'.")
+Let-bound together with `omp-ade-zmx--pending-name'.")
 
 ;;; Subprocess plumbing
 
-(defun omp-ide-zmx--ensure ()
+(defun omp-ade-zmx--ensure ()
   "Signal a `user-error' unless the zmx executable is available."
-  (unless (executable-find omp-ide-zmx-program)
-    (user-error "Cannot find `%s'; install zmx or customize `omp-ide-zmx-program'"
-                omp-ide-zmx-program)))
+  (unless (executable-find omp-ade-zmx-program)
+    (user-error "Cannot find `%s'; install zmx or customize `omp-ade-zmx-program'"
+                omp-ade-zmx-program)))
 
-(defun omp-ide-zmx--call (&rest args)
+(defun omp-ade-zmx--call (&rest args)
   "Run zmx with ARGS and return trimmed stdout.
 Signal an error when zmx exits nonzero."
   (let ((default-directory (if (file-directory-p default-directory)
                                default-directory
                              temporary-file-directory)))
     (with-temp-buffer
-      (let ((status (apply #'call-process omp-ide-zmx-program
+      (let ((status (apply #'call-process omp-ade-zmx-program
                            nil t nil args)))
         (unless (eq status 0)
           (error "zmx %s failed (%s): %s"
@@ -689,7 +689,7 @@ Signal an error when zmx exits nonzero."
 
 ;;; Listing
 
-(defun omp-ide-zmx--parse-list-line (line)
+(defun omp-ade-zmx--parse-list-line (line)
   "Parse a tab-separated key=value LINE from `zmx list' into a plist.
 A leading `→ ' marks the caller's own session and is dropped.
 Return nil for lines without a name field."
@@ -705,62 +705,62 @@ Return nil for lines without a name field."
                 (path (and (string-match "\\`file://[^/]*\\(/.*\\)\\'" cwd)
                            (match-string 1 cwd)))
                 ((string-match-p "\\`\\(?:[^%]\\|%[[:xdigit:]][[:xdigit:]]\\)*\\'" path))
-                (decoded (omp-ide-zmx--metadata-utf8
+                (decoded (omp-ade-zmx--metadata-utf8
                           (url-unhex-string (encode-coding-string path 'utf-8) t)))
-                ((omp-ide-zmx--valid-directory-p decoded)))
+                ((omp-ade-zmx--valid-directory-p decoded)))
       (setq plist (plist-put plist :start_dir decoded)))
     (and (plist-get plist :name) plist)))
 
-(defun omp-ide-zmx-list-sessions ()
+(defun omp-ade-zmx-list-sessions ()
   "Return active zmx sessions as plists with at least :name.
 Detailed rows also carry :start_dir, :cmd, :pid, and friends.
 Older zmx builds that print bare names yield name-only plists."
   (delq nil
         (mapcar (lambda (line)
-                  (or (omp-ide-zmx--parse-list-line line)
+                  (or (omp-ade-zmx--parse-list-line line)
                       (let ((name (string-trim line)))
                         (and (not (string-empty-p name))
                              (not (string-prefix-p "no sessions found" name))
                              (list :name name)))))
-                (split-string (omp-ide-zmx--call "list") "\n" t))))
+                (split-string (omp-ade-zmx--call "list") "\n" t))))
 
-(defun omp-ide-zmx-session-names ()
+(defun omp-ade-zmx-session-names ()
   "Return the names of active local zmx sessions.
 Signal an error when zmx is missing or its list fails."
   (mapcar (lambda (entry) (plist-get entry :name))
-          (omp-ide-zmx-list-sessions)))
+          (omp-ade-zmx-list-sessions)))
 
-(defun omp-ide-zmx-session-pid (name)
+(defun omp-ade-zmx-session-pid (name)
   "Return the agent pid of zmx session NAME as an integer, or nil.
 The pid is the direct child of the zmx server, which is the agent
 command itself when the session was created without a shell wrapper."
   (when-let* ((entry (seq-find (lambda (entry)
                                  (equal (plist-get entry :name) name))
-                               (omp-ide-zmx-list-sessions)))
+                               (omp-ade-zmx-list-sessions)))
               (pid (plist-get entry :pid)))
     (string-to-number pid)))
 
 ;;; Naming
 
-(defun omp-ide-zmx--sanitize (name)
+(defun omp-ade-zmx--sanitize (name)
   "Return NAME lowercased with non-alphanumeric runs collapsed to `-'."
   (string-trim (replace-regexp-in-string "[^a-z0-9]+" "-" (downcase name)) "-" "-"))
 
-(defun omp-ide-zmx--offer-prefix (cli-type directory)
+(defun omp-ade-zmx--offer-prefix (cli-type directory)
   "Return the zmx name prefix for CLI-TYPE sessions in DIRECTORY."
   (format "%s%s-%s-"
-          omp-ide-zmx-session-prefix
+          omp-ade-zmx-session-prefix
           cli-type
-          (omp-ide-zmx--sanitize
+          (omp-ade-zmx--sanitize
            (file-name-nondirectory (directory-file-name directory)))))
 
-(defun omp-ide-zmx-session-name (cli-type directory session-id)
+(defun omp-ade-zmx-session-name (cli-type directory session-id)
   "Return the zmx session name for CLI-TYPE, DIRECTORY, and SESSION-ID.
 The unique suffix reuses the random tail of SESSION-ID."
-  (concat (omp-ide-zmx--offer-prefix cli-type directory)
+  (concat (omp-ade-zmx--offer-prefix cli-type directory)
           (car (last (split-string session-id "-")))))
 
-(defun omp-ide-zmx--eligible-sessions (cli-type directory live-names &optional orphans-only)
+(defun omp-ade-zmx--eligible-sessions (cli-type directory live-names &optional orphans-only)
   "Return names of zmx sessions for CLI-TYPE in DIRECTORY, excluding LIVE-NAMES.
 A session is eligible when its name carries the generated offer
 prefix, or when its start_dir is DIRECTORY and its command runs the
@@ -769,7 +769,7 @@ names already attached in this Emacs instance.  With ORPHANS-ONLY,
 keep only sessions zmx reports as having zero attached clients; rows
 without a clients field (older zmx builds that print bare names) are
 dropped."
-  (let ((prefix (omp-ide-zmx--offer-prefix cli-type directory))
+  (let ((prefix (omp-ade-zmx--offer-prefix cli-type directory))
         (dir (file-name-as-directory (expand-file-name directory))))
     (mapcar (lambda (session) (plist-get session :name))
             (seq-filter
@@ -784,123 +784,123 @@ dropped."
                                (equal (file-name-as-directory
                                        (expand-file-name start-dir))
                                       dir)
-                               (let ((cli (omp-ide-zmx-infer-cli-command
+                               (let ((cli (omp-ade-zmx-infer-cli-command
                                            (plist-get session :cmd))))
                                  (and cli
-                                      (eq (omp-ide--cli-type-for-command cli)
+                                      (eq (omp-ade--cli-type-for-command cli)
                                           cli-type))))))))
-             (omp-ide-zmx-list-sessions)))))
+             (omp-ade-zmx-list-sessions)))))
 
 ;;; Command wrapping
 
-(defconst omp-ide-zmx--attach-guard "false"
+(defconst omp-ade-zmx--attach-guard "false"
   "Command given to stock `zmx attach' when adopting an existing session.
 Stock zmx ignores the command when the session exists and only uses
 it when creating one.  If the target vanished between discovery and
 attach, zmx creates a session running `false', which exits at once,
 so no shell or Agent is left behind and the client exits nonzero.")
 
-(defun omp-ide-zmx--attach-args (name)
+(defun omp-ade-zmx--attach-args (name)
   "Return stock zmx arguments adopting existing session NAME without creation."
-  (list "attach" name omp-ide-zmx--attach-guard))
+  (list "attach" name omp-ade-zmx--attach-guard))
 
-(defconst omp-ide-zmx--client-environment-name "OMP_IDE_CLIENT"
+(defconst omp-ade-zmx--client-environment-name "OMP_ADE_CLIENT"
   "Tracked zmx environment entry identifying one terminal attachment.")
 
-(defun omp-ide-zmx--client-command (args marker &optional directory)
+(defun omp-ade-zmx--client-command (args marker &optional directory)
   "Build a remote zmx client with ARGS, attachment MARKER, and DIRECTORY.
 Extend the effective tracking list after login-shell initialization.
 An unset list uses the stock zmx 0.8.1 defaults."
-  (unless (and (omp-ide-zmx--valid-argument-p marker)
+  (unless (and (omp-ade-zmx--valid-argument-p marker)
                (not (string-empty-p marker)))
     (user-error "The remote attachment marker is invalid"))
   (concat
    "ZMX_TRACK_ENV=${ZMX_TRACK_ENV-DISPLAY,SSH_AUTH_SOCK,SSH_AGENT_PID,SSH_CONNECTION,WINDOWID,XAUTHORITY,KITTY_LISTEN_ON,KITTY_PID,KITTY_WINDOW_ID}\n"
    "export ZMX_TRACK_ENV=\"${ZMX_TRACK_ENV:+${ZMX_TRACK_ENV},}"
-   omp-ide-zmx--client-environment-name "\"\n"
-   (omp-ide-zmx--exec-command
+   omp-ade-zmx--client-environment-name "\"\n"
+   (omp-ade-zmx--exec-command
     "env"
     (append '("-u" "ZMX_SESSION" "-u" "ZMX_SESSION_PREFIX")
-            (list (concat omp-ide-zmx--client-environment-name "=" marker)
+            (list (concat omp-ade-zmx--client-environment-name "=" marker)
                   "zmx")
             args)
     directory)))
 
-(defun omp-ide-zmx--remote-attach-command (host name marker)
+(defun omp-ade-zmx--remote-attach-command (host name marker)
   "Build an interactive SSH command adopting existing session NAME on HOST."
-  (omp-ide-zmx--validate-host host)
-  (omp-ide-zmx--validate-name name)
-  (mapconcat #'omp-ide-zmx--quote
-             (append '("ssh" "-t") omp-ide-zmx--ssh-options
-                     (list host (omp-ide-zmx--client-command
-                                 (omp-ide-zmx--attach-args name) marker)))
+  (omp-ade-zmx--validate-host host)
+  (omp-ade-zmx--validate-name name)
+  (mapconcat #'omp-ade-zmx--quote
+             (append '("ssh" "-t") omp-ade-zmx--ssh-options
+                     (list host (omp-ade-zmx--client-command
+                                 (omp-ade-zmx--attach-args name) marker)))
              " "))
 
-(defun omp-ide-zmx--remote-create-command
+(defun omp-ade-zmx--remote-create-command
     (host directory name executable args marker
           &optional shell shell-args environment)
   "Build an interactive SSH command creating and attaching NAME on HOST."
-  (omp-ide-zmx--validate-host host)
-  (unless (omp-ide-zmx--valid-directory-p directory)
+  (omp-ade-zmx--validate-host host)
+  (unless (omp-ade-zmx--valid-directory-p directory)
     (user-error "Remote project directory must be absolute path text"))
-  (omp-ide-zmx--validate-name name)
-  (unless (and (omp-ide-zmx--valid-argument-p executable)
+  (omp-ade-zmx--validate-name name)
+  (unless (and (omp-ade-zmx--valid-argument-p executable)
                (not (string-empty-p executable))
                (not (string-prefix-p "-" executable))
                (proper-list-p args)
-               (cl-every #'omp-ide-zmx--valid-argument-p args))
+               (cl-every #'omp-ade-zmx--valid-argument-p args))
     (user-error "The remote Agent executable or argument list is invalid"))
   (unless
       (or (and (null shell) (null shell-args))
-          (and (omp-ide-zmx--valid-directory-p shell)
+          (and (omp-ade-zmx--valid-directory-p shell)
                (consp shell-args)
                (proper-list-p shell-args)
-               (cl-every #'omp-ide-zmx--valid-argument-p shell-args)))
+               (cl-every #'omp-ade-zmx--valid-argument-p shell-args)))
     (user-error "The remote shell executable or argument list is invalid"))
   (setq environment
-        (omp-ide-zmx--copy-environment environment))
+        (omp-ade-zmx--copy-environment environment))
   (let ((command
-         (omp-ide-zmx--client-command
+         (omp-ade-zmx--client-command
           (append (list "attach" name executable) args) marker directory)))
     (mapconcat
-     #'omp-ide-zmx--quote
+     #'omp-ade-zmx--quote
      (append
       '("ssh" "-t")
-      omp-ide-zmx--ssh-options
+      omp-ade-zmx--ssh-options
       (list host
-            (omp-ide-zmx--login-command
+            (omp-ade-zmx--login-command
              command shell shell-args environment)))
      " ")))
 
-(defun omp-ide-zmx-wrap-command (name &optional cmd)
+(defun omp-ade-zmx-wrap-command (name &optional cmd)
   "Return a shell command attaching to zmx session NAME.
 With CMD, preserve ordinary local creation.  Without CMD, adopt the
-existing session only; see `omp-ide-zmx--attach-guard'."
+existing session only; see `omp-ade-zmx--attach-guard'."
   (if cmd
       (combine-and-quote-strings
-       (append (list "env" "-u" "ZMX_SESSION" omp-ide-zmx-program "attach" name)
+       (append (list "env" "-u" "ZMX_SESSION" omp-ade-zmx-program "attach" name)
                (split-string-and-unquote cmd)))
-    (omp-ide-zmx--validate-name name)
-    (omp-ide-zmx--ensure)
-    (mapconcat #'omp-ide-zmx--quote
+    (omp-ade-zmx--validate-name name)
+    (omp-ade-zmx--ensure)
+    (mapconcat #'omp-ade-zmx--quote
                (append (list "env" "-u" "ZMX_SESSION" "-u" "ZMX_SESSION_PREFIX"
-                             omp-ide-zmx-program)
-                       (omp-ide-zmx--attach-args name))
+                             omp-ade-zmx-program)
+                       (omp-ade-zmx--attach-args name))
                " ")))
 
 ;;; Remote discovery
 
-(defconst omp-ide-zmx--no-sessions-diagnostic "no sessions found"
+(defconst omp-ade-zmx--no-sessions-diagnostic "no sessions found"
   "Prefix zmx prints on `list' when the destination has no sessions.")
 
-(defun omp-ide-zmx--no-sessions-line-p (text)
+(defun omp-ade-zmx--no-sessions-line-p (text)
   "Return non-nil if TEXT is the known empty-list diagnostic."
   (string-match-p "\\`no sessions found\\(?: in [^\n\r]+\\)?\\'"
                   (string-trim (or text ""))))
 
-(defun omp-ide-zmx--parse-remote-list (host stdout stderr)
+(defun omp-ade-zmx--parse-remote-list (host stdout stderr)
   "Parse HOST's detailed `zmx list' STDOUT into named candidate plists.
-Reuse `omp-ide-zmx--parse-list-line' for each line and add
+Reuse `omp-ade-zmx--parse-list-line' for each line and add
 :host to every
 candidate.  STDERR supplies the known empty-list diagnostic when
 STDOUT itself carries no rows.  Signal a `user-error' when STDOUT is
@@ -909,9 +909,9 @@ parser.  An unsupported candidate name becomes that row's own :error
 instead of invalidating the rest of the response."
   (let ((lines (split-string (or stdout "") "\n" t)))
     (cond
-     ((and (= (length lines) 1) (omp-ide-zmx--no-sessions-line-p (car lines)))
+     ((and (= (length lines) 1) (omp-ade-zmx--no-sessions-line-p (car lines)))
       nil)
-     ((and (null lines) (omp-ide-zmx--no-sessions-line-p stderr))
+     ((and (null lines) (omp-ade-zmx--no-sessions-line-p stderr))
       nil)
      ((null lines)
       (user-error "Host %s `zmx list' returned no output" host))
@@ -925,25 +925,25 @@ instead of invalidating the rest of the response."
                             (seq-every-p
                              (lambda (field) (string-match-p "\\`[^=\t]+=[^\t]*\\'" field))
                              fields)
-                            (omp-ide-zmx--parse-list-line line))))
+                            (omp-ade-zmx--parse-list-line line))))
            (unless entry
              (user-error "Host %s `zmx list' returned an unsupported response: %s"
                          host (string-trim line)))
            (setq entry (plist-put entry :name (substring (car name-fields) 5)))
            (setq entry (plist-put entry :host host))
            (if (or (plist-get entry :error)
-                   (omp-ide-zmx--valid-name-p (plist-get entry :name)))
+                   (omp-ade-zmx--valid-name-p (plist-get entry :name)))
                entry
              (plist-put entry :error "unsupported session name"))))
        lines)))))
 
-(defun omp-ide-zmx--remote-request-ok-p (outcome)
+(defun omp-ade-zmx--remote-request-ok-p (outcome)
   "Return non-nil when OUTCOME is a clean, uncancelled zero exit."
   (and (eql (plist-get outcome :status) 0)
        (not (plist-get outcome :cancelled))
        (not (plist-get outcome :timeout))))
 
-(defun omp-ide-zmx--remote-request-failure (host what outcome)
+(defun omp-ade-zmx--remote-request-failure (host what outcome)
   "Return a corrective error string for HOST's WHAT request from OUTCOME."
   (cond
    ((plist-get outcome :timeout) (format "Host %s timed out running zmx %s" host what))
@@ -952,47 +952,47 @@ instead of invalidating the rest of the response."
         (format "Host %s zmx %s failed (status %s)%s" host what (plist-get outcome :status)
                 (if (string-empty-p detail) "" (format ": %s" detail)))))))
 
-(defun omp-ide-zmx--discovery-outcome (outcome &rest extra)
+(defun omp-ade-zmx--discovery-outcome (outcome &rest extra)
   "Return a discovery-facing plist copying host/status/stdout/stderr from OUTCOME.
 Append EXTRA properties, such as :sessions or :error."
   (append (list :host (plist-get outcome :host) :status (plist-get outcome :status)
                 :stdout (plist-get outcome :stdout) :stderr (plist-get outcome :stderr))
           extra))
 
-(defun omp-ide-zmx--discovery-list-result (host list-outcome)
+(defun omp-ade-zmx--discovery-list-result (host list-outcome)
   "Resolve HOST's LIST-OUTCOME into a discovery result plist."
-  (if (not (omp-ide-zmx--remote-request-ok-p list-outcome))
-      (omp-ide-zmx--discovery-outcome
+  (if (not (omp-ade-zmx--remote-request-ok-p list-outcome))
+      (omp-ade-zmx--discovery-outcome
        list-outcome
-       :error (omp-ide-zmx--remote-request-failure host "list" list-outcome))
+       :error (omp-ade-zmx--remote-request-failure host "list" list-outcome))
     (condition-case err
-        (omp-ide-zmx--discovery-outcome
+        (omp-ade-zmx--discovery-outcome
          list-outcome
-         :sessions (omp-ide-zmx--parse-remote-list
+         :sessions (omp-ade-zmx--parse-remote-list
                     host (plist-get list-outcome :stdout)
                     (plist-get list-outcome :stderr)))
       (user-error
-       (omp-ide-zmx--discovery-outcome
+       (omp-ade-zmx--discovery-outcome
         list-outcome :error (error-message-string err))))))
 
-(defun omp-ide-zmx-discover-remote (host callback)
+(defun omp-ade-zmx-discover-remote (host callback)
   "Discover HOST's existing zmx sessions and call CALLBACK once.
 Run a detailed `zmx list' with control semantics and return the
 control process.  CALLBACK receives a plist with :host, :status,
 :stdout, :stderr, and either :sessions or :error."
-  (omp-ide-zmx--call-remote
+  (omp-ade-zmx--call-remote
    host '("list")
    (lambda (list-outcome)
-     (funcall callback (omp-ide-zmx--discovery-list-result host list-outcome)))
-   (format "omp-ide-remote-list-%s" host)))
+     (funcall callback (omp-ade-zmx--discovery-list-result host list-outcome)))
+   (format "omp-ade-remote-list-%s" host)))
 
 ;;; Adoption support
 
-(defun omp-ide-zmx-infer-cli-command (cmd)
+(defun omp-ade-zmx-infer-cli-command (cmd)
   "Return the agent CLI command matching zmx CMD string, or nil.
 Skips shell wrapper words (command, exec, env, nohup) and VAR=value
 assignments, then matches the base name of the first real word against
-`omp-ide-agent-definitions' and `omp-ide-cli-path'."
+`omp-ade-agent-definitions' and `omp-ade-cli-path'."
   (when (and cmd (not (string-empty-p (string-trim cmd))))
     (let* ((words (seq-drop-while
                    (lambda (word)
@@ -1001,58 +1001,58 @@ assignments, then matches the base name of the first real word against
                    (split-string-and-unquote cmd)))
            (head (and words (file-name-nondirectory (car words)))))
       (when head
-        (or (car (member head (mapcar #'cdr omp-ide-agent-definitions)))
-            (and (equal head (file-name-nondirectory omp-ide-cli-path))
-                 omp-ide-cli-path))))))
+        (or (car (member head (mapcar #'cdr omp-ade-agent-definitions)))
+            (and (equal head (file-name-nondirectory omp-ade-cli-path))
+                 omp-ade-cli-path))))))
 
 ;;; Control
 
-(defun omp-ide-zmx-kill (name)
+(defun omp-ade-zmx-kill (name)
   "Kill zmx session NAME."
-  (omp-ide-zmx--ensure)
-  (omp-ide-zmx--call "kill" name))
+  (omp-ade-zmx--ensure)
+  (omp-ade-zmx--call "kill" name))
 
-(defun omp-ide-zmx--strip-one-trailing-newline (text)
+(defun omp-ade-zmx--strip-one-trailing-newline (text)
   "Return TEXT with at most one trailing newline removed, verbatim otherwise."
   (if (string-suffix-p "\n" text) (substring text 0 -1) text))
 
-(defun omp-ide-zmx--stop-kill-ack-p (name outcome)
+(defun omp-ade-zmx--stop-kill-ack-p (name outcome)
   "Return non-nil when OUTCOME is the exact `killed session NAME' reply."
-  (and (omp-ide-zmx--remote-request-ok-p outcome)
-       (equal (omp-ide-zmx--strip-one-trailing-newline
+  (and (omp-ade-zmx--remote-request-ok-p outcome)
+       (equal (omp-ade-zmx--strip-one-trailing-newline
                (or (plist-get outcome :stdout) ""))
               (format "killed session %s" name))))
 
-(defun omp-ide-zmx--short-list-names (stdout stderr)
+(defun omp-ade-zmx--short-list-names (stdout stderr)
   "Return session names from a `zmx list --short' STDOUT.
 Preserve exact leading and trailing whitespace in each name.  Stock
 zmx prints nothing for an empty list, so blank STDOUT is an empty
 result unless STDERR carries text other than the known empty-list
-diagnostic (see `omp-ide-zmx--no-sessions-line-p')."
+diagnostic (see `omp-ade-zmx--no-sessions-line-p')."
   (or (split-string (or stdout "") "\n" t)
       (if (or (string-empty-p (string-trim (or stderr "")))
-              (omp-ide-zmx--no-sessions-line-p stderr))
+              (omp-ade-zmx--no-sessions-line-p stderr))
           nil
         (user-error "zmx list --short failed: %s" (string-trim stderr)))))
 
-(defun omp-ide-zmx-require-remote-session (host name &optional request-name)
+(defun omp-ade-zmx-require-remote-session (host name &optional request-name)
   "Require existing session NAME on HOST before starting an attach client.
 REQUEST-NAME identifies the pending request.  Use the control transport's
 thirty-second deadline, and cancel its process if the user quits."
-  (omp-ide-zmx--validate-name name)
+  (omp-ade-zmx--validate-name name)
   (let (outcome process)
     (unwind-protect
         (progn
           (setq process
-                (omp-ide-zmx--call-remote
+                (omp-ade-zmx--call-remote
                  host '("list" "--short")
                  (lambda (result) (setq outcome result)) request-name))
           (while (not outcome)
             (accept-process-output nil 0.1))
-          (unless (omp-ide-zmx--remote-request-ok-p outcome)
-            (user-error "%s" (omp-ide-zmx--remote-request-failure
+          (unless (omp-ade-zmx--remote-request-ok-p outcome)
+            (user-error "%s" (omp-ade-zmx--remote-request-failure
                               host "list --short" outcome)))
-          (unless (member name (omp-ide-zmx--short-list-names
+          (unless (member name (omp-ade-zmx--short-list-names
                                 (plist-get outcome :stdout)
                                 (plist-get outcome :stderr)))
             (user-error "Cannot attach %s on %s. The remote session no longer exists"
@@ -1060,44 +1060,44 @@ thirty-second deadline, and cancel its process if the user quits."
       (when (process-live-p process)
         (delete-process process)))))
 
-(defun omp-ide-zmx--require-input-leader (host name marker)
+(defun omp-ade-zmx--require-input-leader (host name marker)
   "Require this attachment's MARKER to own input for NAME on HOST.
 Use a read-only control request.  Quit cancels only that request."
   (unless (and (stringp marker) (not (string-empty-p marker)))
     (user-error "This attachment has no input marker. Reattach this Session before another image paste"))
-  (omp-ide-zmx--validate-name name)
+  (omp-ade-zmx--validate-name name)
   (let (outcome process)
     (unwind-protect
         (progn
           (setq process
-                (omp-ide-zmx--call-remote
-                 host (list "print-env" name omp-ide-zmx--client-environment-name)
+                (omp-ade-zmx--call-remote
+                 host (list "print-env" name omp-ade-zmx--client-environment-name)
                  (lambda (result) (setq outcome result))))
           (while (not outcome)
             (accept-process-output nil 0.1))
-          (unless (omp-ide-zmx--remote-request-ok-p outcome)
+          (unless (omp-ade-zmx--remote-request-ok-p outcome)
             (user-error "Cannot verify input ownership. Check the connection and stock zmx support before another paste: %s"
-                        (omp-ide-zmx--remote-request-failure host "print-env" outcome)))
+                        (omp-ade-zmx--remote-request-failure host "print-env" outcome)))
           (unless (equal marker (string-trim (plist-get outcome :stdout)))
             (user-error "Another client owns input, or its owner is unavailable. Type in this Session first, then paste again")))
       (when (process-live-p process)
         (delete-process process)))))
 
-(defun omp-ide-zmx--list-absence-check (host name outcome)
+(defun omp-ade-zmx--list-absence-check (host name outcome)
   "Return t when NAME is confirmed absent from HOST's short-list OUTCOME.
 Return a failure string describing what went wrong otherwise.
 An empty list counts as absent, so a host with no sessions verifies
 an exit as well as one that no longer lists NAME."
-  (if (not (omp-ide-zmx--remote-request-ok-p outcome))
-      (omp-ide-zmx--remote-request-failure host "list --short" outcome)
+  (if (not (omp-ade-zmx--remote-request-ok-p outcome))
+      (omp-ade-zmx--remote-request-failure host "list --short" outcome)
     (condition-case err
-        (if (member name (omp-ide-zmx--short-list-names
+        (if (member name (omp-ade-zmx--short-list-names
                           (plist-get outcome :stdout) (plist-get outcome :stderr)))
             (format "%s is still listed on host %s" name host)
           t)
       (user-error (error-message-string err)))))
 
-(defun omp-ide-zmx-stop-remote (host name callback &optional request-name)
+(defun omp-ade-zmx-stop-remote (host name callback &optional request-name)
   "Kill zmx session NAME on HOST and verify it is gone before confirming.
 Validate HOST and NAME, then send one `kill NAME' without `--force'.
 Require the exact `killed session NAME' acknowledgment, preserving
@@ -1113,12 +1113,12 @@ REQUEST-NAME names both requests; it defaults to a host-scoped name.
 The kill process releases that name on exit, so the later
 verification process can reuse it exactly, letting a caller find
 whichever phase is currently pending under one stable process name.
-Both processes carry a `oi-operation' property of `stop' and a
-`oi-request' property naming the initial kill process, so a caller
+Both processes carry a `oa-operation' property of `stop' and a
+`oa-request' property naming the initial kill process, so a caller
 can recover that ownership token from either phase alone."
-  (omp-ide-zmx--validate-host host)
-  (omp-ide-zmx--validate-name name)
-  (let ((req-name (or request-name (format "omp-ide-remote-stop-%s" host)))
+  (omp-ade-zmx--validate-host host)
+  (omp-ade-zmx--validate-name name)
+  (let ((req-name (or request-name (format "omp-ade-remote-stop-%s" host)))
         (done nil)
         kill-process)
     (cl-labels
@@ -1139,7 +1139,7 @@ can recover that ownership token from either phase alone."
          (phase2-callback
            (list-outcome)
            (condition-case err
-               (let ((check (omp-ide-zmx--list-absence-check host name list-outcome)))
+               (let ((check (omp-ade-zmx--list-absence-check host name list-outcome)))
                  (if (eq check t)
                      (finish (list :host host :name name :request kill-process :verified t))
                    (unconfirmed check)))
@@ -1147,28 +1147,28 @@ can recover that ownership token from either phase alone."
          (phase1-callback
            (outcome)
            (condition-case err
-               (if (not (omp-ide-zmx--stop-kill-ack-p name outcome))
+               (if (not (omp-ade-zmx--stop-kill-ack-p name outcome))
                    (unconfirmed
-                    (if (omp-ide-zmx--remote-request-ok-p outcome)
+                    (if (omp-ade-zmx--remote-request-ok-p outcome)
                         "zmx did not confirm killing the exact target"
-                      (omp-ide-zmx--remote-request-failure host "kill" outcome)))
+                      (omp-ade-zmx--remote-request-failure host "kill" outcome)))
                  (let ((list-process
-                        (omp-ide-zmx--call-remote
+                        (omp-ade-zmx--call-remote
                          host '("list" "--short") #'phase2-callback req-name)))
-                   (process-put list-process 'oi-operation 'stop)
-                   (process-put list-process 'oi-request kill-process)))
+                   (process-put list-process 'oa-operation 'stop)
+                   (process-put list-process 'oa-request kill-process)))
              (error (unconfirmed (error-message-string err))))))
       (condition-case err
           (setq kill-process
-                (omp-ide-zmx--call-remote
+                (omp-ade-zmx--call-remote
                  host (list "kill" name) #'phase1-callback req-name))
         (error (unconfirmed (format "cannot start kill: %s" (error-message-string err)))))
       (when kill-process
-        (process-put kill-process 'oi-operation 'stop)
-        (process-put kill-process 'oi-request kill-process))
+        (process-put kill-process 'oa-operation 'stop)
+        (process-put kill-process 'oa-request kill-process))
       kill-process)))
 
-(defun omp-ide-zmx--title-value (title)
+(defun omp-ade-zmx--title-value (title)
   "Return TITLE encoded as a zmx-safe label value, or nil."
   (when title
     (let ((value (string-trim
@@ -1178,16 +1178,16 @@ can recover that ownership token from either phase alone."
       (unless (string-empty-p value)
         value))))
 
-(defun omp-ide-zmx-set-title (name title)
+(defun omp-ade-zmx-set-title (name title)
   "Set the `title' label of zmx session NAME to TITLE, asynchronously.
 zmx label values only accept [a-zA-Z0-9-_.], so every other character
 run is encoded as one `_'.  Fire-and-forget: errors are ignored."
   (when-let* ((name)
-              (value (omp-ide-zmx--title-value title)))
+              (value (omp-ade-zmx--title-value title)))
     (ignore-errors
-      (start-process "omp-ide-zmx-set-title" nil
-                     omp-ide-zmx-program "set" name
+      (start-process "omp-ade-zmx-set-title" nil
+                     omp-ade-zmx-program "set" name
                      (concat "title=" value)))))
 
-(provide 'omp-ide-zmx)
-;;; omp-ide-zmx.el ends here
+(provide 'omp-ade-zmx)
+;;; omp-ade-zmx.el ends here

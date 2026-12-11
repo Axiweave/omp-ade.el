@@ -1,6 +1,6 @@
 # Context
 
-Glossary for omp-ide.el. One term, one meaning.
+Glossary for omp-ade.el. One term, one meaning.
 
 ## Terms
 
@@ -29,8 +29,8 @@ It can establish safe remaining work or leave retry unavailable.
 ### Worktree backend
 The tool that creates a new Worktree for the manager: `lane` or `wt`.
 Resolved per repository in this order: a `.lane/` store, a directory-local
-`omp-ide-worktree-backend`, the git config key
-`omp-ide.worktree-backend`, the global default. The new-worktree
+`omp-ade-worktree-backend`, the git config key
+`omp-ade.worktree-backend`, the global default. The new-worktree
 command (`w`) is the only manager command that writes repository state.
 
 ### Project group
@@ -60,7 +60,7 @@ A manager sidebar layout with one line per Session. This is the default.
 A manager sidebar layout that adds one dim line under each Session row
 holding that Session's terminal title. A Session whose terminal reports no
 title keeps a single line. `V` in the sidebar switches the running Emacs
-between the two, and `omp-ide-manager-show-session-titles` decides
+between the two, and `omp-ade-manager-show-session-titles` decides
 which one a fresh Emacs starts with.
 
 ### Focused view
@@ -68,7 +68,7 @@ A manager sidebar view that shows only Sessions that need the user: working,
 waiting for input, failed, done, or idle with unseen output. The active Session
 stays while it is active when it needed the user during this visit. Rows are
 numbered from 1. `f` in the sidebar switches the running Emacs between the
-focused view and the full list, and `omp-ide-manager-focused-view`
+focused view and the full list, and `omp-ade-manager-focused-view`
 decides which one a fresh Emacs starts with.
 
 ### Layout preset
@@ -125,7 +125,7 @@ can end it with `/despawn`.
 The one long-running service, outside Emacs, that receives Triggers and
 Launch requests, applies the gate, and starts Launches as Oh My Pi
 Sessions in zmx. Emacs adopts each running Launch through
-`omp-ide-adopt-session`, by push or by pull.
+`omp-ade-adopt-session`, by push or by pull.
 
 ### Launch
 One request to start a Session, and its result. It has an origin
@@ -136,13 +136,13 @@ held only when the user must confirm it first.
 ### Master Session
 The one Oh My Pi Session that the user chats with to dispatch work. It
 is an Intake Launch of the master kind, belongs to no project, and runs
-in its own zmx session. Only its zmx label `oi-role=master` marks it in
+in its own zmx session. Only its zmx label `oa-role=master` marks it in
 Emacs, never its name or directory. The manager shows it under its own
 `Master` heading, apart from all Project groups.
 
 ### Worker Session
 A Session that the Intake started from a Master Session request. It is
-an ordinary Launch in one project. Its zmx label `oi-origin=master`
+an ordinary Launch in one project. Its zmx label `oa-origin=master`
 tells Emacs never to move the focus when it attaches it.
 
 ### Notice

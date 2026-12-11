@@ -1,4 +1,4 @@
-;;; omp-ide-diagnostics.el --- Diagnostic integration for OMP IDE  -*- lexical-binding: t; -*-
+;;; omp-ade-diagnostics.el --- Diagnostic integration for OMP ADE  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2025 Yoav Orot
 
@@ -23,7 +23,7 @@
 
 ;;; Commentary:
 
-;; This file provides diagnostic integration for OMP IDE.
+;; This file provides diagnostic integration for OMP ADE.
 ;; It collects diagnostics from Flycheck and converts them to
 ;; VS Code format for the MCP protocol.
 
@@ -31,14 +31,14 @@
 
 (require 'cl-lib)
 (require 'json)
-(require 'omp-ide-debug)
+(require 'omp-ade-debug)
 
 ;; Optional dependencies
 (require 'flycheck nil t)
 (require 'flymake nil t)
 
 ;; Forward declarations
-(declare-function omp-ide-mcp-session-project-dir "omp-ide-mcp" (session))
+(declare-function omp-ade-mcp-session-project-dir "omp-ade-mcp" (session))
 
 ;; Flycheck declarations
 (defvar flycheck-current-errors)
@@ -52,7 +52,7 @@
 
 ;;; Configuration
 
-(defcustom omp-ide-diagnostics-backend 'auto
+(defcustom omp-ade-diagnostics-backend 'auto
   "Backend to use for diagnostics collection.
 Can be one of:
 - `auto': Automatically detect available backend (flycheck or flymake)
@@ -61,11 +61,11 @@ Can be one of:
   :type '(choice (const :tag "Automatic detection" auto)
                  (const :tag "Flycheck" flycheck)
                  (const :tag "Flymake" flymake))
-  :group 'omp-ide)
+  :group 'omp-ade)
 
 ;;; Diagnostic Collection
 
-(defun omp-ide-diagnostics--severity-to-vscode (severity)
+(defun omp-ade-diagnostics--severity-to-vscode (severity)
   "Convert diagnostic SEVERITY to VS Code format.
 Returns: 1 (Error), 2 (Warning), 3 (Information), 4 (Hint)."
   (pcase severity
@@ -84,7 +84,7 @@ Returns: 1 (Error), 2 (Warning), 3 (Information), 4 (Hint)."
     ;; Default
     (_ 3)))
 
-(defun omp-ide-diagnostics--severity-to-string (severity)
+(defun omp-ade-diagnostics--severity-to-string (severity)
   "Convert diagnostic SEVERITY to VS Code string format."
   (pcase severity
     ;; Flycheck severities
@@ -102,7 +102,7 @@ Returns: 1 (Error), 2 (Warning), 3 (Information), 4 (Hint)."
     ;; Default
     (_ "Information")))
 
-(defun omp-ide-diagnostics--get-flycheck-diagnostics (buffer)
+(defun omp-ade-diagnostics--get-flycheck-diagnostics (buffer)
   "Get Flycheck diagnostics for BUFFER in VS Code format."
   (when (featurep 'flycheck)
     (with-current-buffer buffer
@@ -119,13 +119,13 @@ Returns: 1 (Error), 2 (Warning), 3 (Information), 4 (Hint)."
                                                         (or (flycheck-error-end-column err)
                                                             (flycheck-error-column err))
                                                       1))))))
-                    (severity . ,(omp-ide-diagnostics--severity-to-string
+                    (severity . ,(omp-ade-diagnostics--severity-to-string
                                   (flycheck-error-level err)))
                     (source . ,(or (flycheck-error-checker err) "flycheck"))
                     (message . ,(flycheck-error-message err))))
                 flycheck-current-errors)))))
 
-(defun omp-ide-diagnostics--get-flymake-diagnostics (buffer)
+(defun omp-ade-diagnostics--get-flymake-diagnostics (buffer)
   "Get Flymake diagnostics for BUFFER in VS Code format."
   (when (featurep 'flymake)
     (with-current-buffer buffer
@@ -144,17 +144,17 @@ Returns: 1 (Error), 2 (Warning), 3 (Information), 4 (Hint)."
                                             (character . ,beg-col)))
                                   (end . ((line . ,end-line)
                                           (character . ,end-col)))))
-                        (severity . ,(omp-ide-diagnostics--severity-to-string
+                        (severity . ,(omp-ade-diagnostics--severity-to-string
                                       (flymake-diagnostic-type diag)))
                         (source . ,(symbol-name (or (flymake-diagnostic-backend diag)
                                                     'flymake)))
                         (message . ,(flymake-diagnostic-text diag))))))
                 (flymake-diagnostics))))))
 
-(defun omp-ide-diagnostics-get-all (buffer)
+(defun omp-ade-diagnostics-get-all (buffer)
   "Get diagnostics for BUFFER using configured backend.
 Returns diagnostics in VS Code format."
-  (let ((backend omp-ide-diagnostics-backend))
+  (let ((backend omp-ade-diagnostics-backend))
     ;; Handle auto detection
     (when (eq backend 'auto)
       (setq backend
@@ -171,37 +171,37 @@ Returns diagnostics in VS Code format."
     ;; Get diagnostics based on backend
     (or (vconcat
          (pcase backend
-           ('flycheck (omp-ide-diagnostics--get-flycheck-diagnostics buffer))
-           ('flymake (omp-ide-diagnostics--get-flymake-diagnostics buffer))
+           ('flycheck (omp-ade-diagnostics--get-flycheck-diagnostics buffer))
+           ('flymake (omp-ade-diagnostics--get-flymake-diagnostics buffer))
            (_ nil)))
         [])))
 
 ;;; MCP Handler
 
-(defun omp-ide-uri-to-file-path (uri)
+(defun omp-ade-uri-to-file-path (uri)
   "Convert a file URI to a file path."
   (if (string-prefix-p "file://" uri)
       (url-unhex-string (substring uri 7))
     uri))
 
-(defun omp-ide-file-path-to-uri (file-path)
+(defun omp-ade-file-path-to-uri (file-path)
   "Convert a FILE-PATH to a file URI."
   (concat "file://" (url-hexify-string file-path)))
 
-(defun omp-ide-diagnostics-handler (params &optional session)
+(defun omp-ade-diagnostics-handler (params &optional session)
   "Handle getDiagnostics tool request with PARAMS.
 Optional SESSION contains the MCP session context."
   (let* ((uri (alist-get 'uri params))
          (diagnostics-by-file '())
          (project-dir (when session
-                        (omp-ide-mcp-session-project-dir session))))
-    (omp-ide-debug "Diagnostics handler called with URI: %s, project-dir: %s" uri project-dir)
+                        (omp-ade-mcp-session-project-dir session))))
+    (omp-ade-debug "Diagnostics handler called with URI: %s, project-dir: %s" uri project-dir)
     (if (and uri (not (string-empty-p uri)))
         ;; Get diagnostics for specific file
-        (let* ((file-path (omp-ide-uri-to-file-path uri))
+        (let* ((file-path (omp-ade-uri-to-file-path uri))
                (buffer (get-file-buffer (expand-file-name file-path))))
           (when buffer
-            (let ((diags (omp-ide-diagnostics-get-all buffer)))
+            (let ((diags (omp-ade-diagnostics-get-all buffer)))
               (when (> (length diags) 0)
                 (push `((uri . ,uri)
                         (diagnostics . ,diags))
@@ -217,14 +217,14 @@ Optional SESSION contains the MCP session context."
                       (string-prefix-p (expand-file-name project-dir)
                                        (expand-file-name file)))
               (setq checked-count (1+ checked-count))
-              (omp-ide-debug "Checking buffer: %s" file)
-              (let ((diags (omp-ide-diagnostics-get-all buffer)))
-                (omp-ide-debug "Found %d diagnostics for %s" (length diags) file)
+              (omp-ade-debug "Checking buffer: %s" file)
+              (let ((diags (omp-ade-diagnostics-get-all buffer)))
+                (omp-ade-debug "Found %d diagnostics for %s" (length diags) file)
                 (when (> (length diags) 0)
-                  (push `((uri . ,(omp-ide-file-path-to-uri file))
+                  (push `((uri . ,(omp-ade-file-path-to-uri file))
                           (diagnostics . ,diags))
                         diagnostics-by-file))))))
-        (omp-ide-debug "Checked %d/%d buffers with files" checked-count buffer-count)))
+        (omp-ade-debug "Checked %d/%d buffers with files" checked-count buffer-count)))
     ;; Return JSON-encoded string in content array format
     (let ((json-str (if diagnostics-by-file
                         (json-encode (vconcat (nreverse diagnostics-by-file)))
@@ -232,6 +232,6 @@ Optional SESSION contains the MCP session context."
       (list `((type . "text")
               (text . ,json-str))))))
 
-(provide 'omp-ide-diagnostics)
+(provide 'omp-ade-diagnostics)
 
-;;; omp-ide-diagnostics.el ends here
+;;; omp-ade-diagnostics.el ends here

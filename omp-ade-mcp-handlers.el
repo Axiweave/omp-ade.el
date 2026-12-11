@@ -1,4 +1,4 @@
-;;; omp-ide-mcp-handlers.el --- MCP tool handlers for OMP IDE  -*- lexical-binding: t; -*-
+;;; omp-ade-mcp-handlers.el --- MCP tool handlers for OMP ADE  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2025 Yoav Orot
 ;; Copyright (C) 2026 Yu-Fu Fu
@@ -24,7 +24,7 @@
 
 ;;; Commentary:
 
-;; This file contains the MCP tool handler implementations for OMP IDE.
+;; This file contains the MCP tool handler implementations for OMP ADE.
 ;; These handlers implement the actual functionality that Claude can invoke
 ;; through the MCP protocol.
 
@@ -33,59 +33,59 @@
 (require 'cl-lib)
 (require 'json)
 (require 'ediff)
-(require 'omp-ide-diagnostics)
-(require 'omp-ide-debug)
+(require 'omp-ade-diagnostics)
+(require 'omp-ade-debug)
 
-(declare-function omp-ide-mcp-complete-deferred "omp-ide-mcp" (session method result &optional unique-key))
-(declare-function omp-ide-mcp--get-current-session "omp-ide-mcp" ())
-(declare-function omp-ide-mcp--get-session-for-project "omp-ide-mcp" (project-dir))
-(declare-function omp-ide-mcp--get-buffer-project "omp-ide-mcp" ())
-(declare-function omp-ide-mcp-session-active-diffs "omp-ide-mcp" (session))
-(declare-function omp-ide-mcp-session-id "omp-ide-mcp" (session))
-(declare-function omp-ide-mcp-session-last-buffer "omp-ide-mcp" (session))
-(declare-function omp-ide-mcp-session-original-tab "omp-ide-mcp" (session))
-(declare-function omp-ide-mcp-session-project-dir "omp-ide-mcp" (session))
-(declare-function omp-ide-mcp--setup-buffer-cache-hooks "omp-ide-mcp" ())
-(declare-function omp-ide--get-buffer-name "omp-ide" (&optional directory))
-(declare-function omp-ide--get-session "omp-ide" (session-id))
-(declare-function omp-ide-session-buffer "omp-ide" (session))
-(declare-function omp-ide--display-buffer-in-side-window "omp-ide" (buffer))
+(declare-function omp-ade-mcp-complete-deferred "omp-ade-mcp" (session method result &optional unique-key))
+(declare-function omp-ade-mcp--get-current-session "omp-ade-mcp" ())
+(declare-function omp-ade-mcp--get-session-for-project "omp-ade-mcp" (project-dir))
+(declare-function omp-ade-mcp--get-buffer-project "omp-ade-mcp" ())
+(declare-function omp-ade-mcp-session-active-diffs "omp-ade-mcp" (session))
+(declare-function omp-ade-mcp-session-id "omp-ade-mcp" (session))
+(declare-function omp-ade-mcp-session-last-buffer "omp-ade-mcp" (session))
+(declare-function omp-ade-mcp-session-original-tab "omp-ade-mcp" (session))
+(declare-function omp-ade-mcp-session-project-dir "omp-ade-mcp" (session))
+(declare-function omp-ade-mcp--setup-buffer-cache-hooks "omp-ade-mcp" ())
+(declare-function omp-ade--get-buffer-name "omp-ade" (&optional directory))
+(declare-function omp-ade--get-session "omp-ade" (session-id))
+(declare-function omp-ade-session-buffer "omp-ade" (session))
+(declare-function omp-ade--display-buffer-in-side-window "omp-ade" (buffer))
 (defvar ediff-control-buffer)
 (defvar ediff-window-setup-function)
 (defvar ediff-split-window-function)
 (defvar ediff-control-buffer-suffix)
-(defvar omp-ide-mcp--sessions)
-(defvar omp-ide-mcp--current-message-session)
-(defvar omp-ide-show-claude-window-in-ediff)
-(defvar omp-ide-focus-claude-after-ediff)
-(defvar omp-ide-switch-tab-on-ediff)
-(defvar omp-ide-use-ide-diff)
+(defvar omp-ade-mcp--sessions)
+(defvar omp-ade-mcp--current-message-session)
+(defvar omp-ade-show-claude-window-in-ediff)
+(defvar omp-ade-focus-claude-after-ediff)
+(defvar omp-ade-switch-tab-on-ediff)
+(defvar omp-ade-use-ide-diff)
 
 ;;; Tool Registry - Define variables first to ensure they're available
 
-(defvar omp-ide-mcp-tools nil
+(defvar omp-ade-mcp-tools nil
   "Alist of tool names to handler functions.")
 
-(defvar omp-ide-mcp-tool-schemas nil
+(defvar omp-ade-mcp-tool-schemas nil
   "Tool input schemas for MCP protocol.")
 
-(defvar omp-ide-mcp-tool-descriptions nil
+(defvar omp-ade-mcp-tool-descriptions nil
   "Tool descriptions for MCP protocol.")
 
 ;;; Constants
 
-(defconst omp-ide-mcp-handlers-idle-timer-delay 0
+(defconst omp-ade-mcp-handlers-idle-timer-delay 0
   "Delay in seconds for idle timer when deferring responses.")
 
 ;;; Helper Functions
 
-(defun omp-ide-mcp--find-session-for-file (file-path)
+(defun omp-ade-mcp--find-session-for-file (file-path)
   "Find the MCP session that owns FILE-PATH.
 When multiple sessions match (nested projects), returns the most
 specific match (longest project directory).
 Returns the session if found, nil otherwise."
   (let* ((expanded-file (expand-file-name file-path))
-         (message-session omp-ide-mcp--current-message-session))
+         (message-session omp-ade-mcp--current-message-session))
     (if message-session
         message-session
       (let (best-session best-directory
@@ -95,21 +95,21 @@ Returns the session if found, nil otherwise."
            (let ((expanded-dir
                   (file-name-as-directory
                    (expand-file-name
-                    (omp-ide-mcp-session-project-dir session)))))
+                    (omp-ade-mcp-session-project-dir session)))))
              (when (and (string-prefix-p expanded-dir expanded-file)
                         (> (length expanded-dir) best-length))
                (setq best-session session
                      best-directory expanded-dir
                      best-length (length expanded-dir)))))
-         omp-ide-mcp--sessions)
+         omp-ade-mcp--sessions)
         (or (and best-directory
-                 (omp-ide-mcp--get-session-for-project best-directory))
+                 (omp-ade-mcp--get-session-for-project best-directory))
             best-session)))))
 
-(defun omp-ide-mcp--find-claude-side-window ()
+(defun omp-ade-mcp--find-claude-side-window ()
   "Find the Session window in the current frame.
 Returns the window if found, nil otherwise."
-  (let ((claude-buffer-name (omp-ide--get-buffer-name)))
+  (let ((claude-buffer-name (omp-ade--get-buffer-name)))
     (cl-find-if (lambda (window)
                   (and (window-parameter window 'window-side)
                        (equal (buffer-name (window-buffer window))
@@ -117,17 +117,17 @@ Returns the window if found, nil otherwise."
                 (window-list))))
 
 
-(defun omp-ide-mcp--get-active-diffs (&optional session)
+(defun omp-ade-mcp--get-active-diffs (&optional session)
   "Get the active diffs hash table for the current session.
 If SESSION is provided, use it instead of looking up the current session."
   (if session
-      (omp-ide-mcp-session-active-diffs session)
-    (if-let* ((current-session (omp-ide-mcp--get-current-session)))
-        (omp-ide-mcp-session-active-diffs current-session)
+      (omp-ade-mcp-session-active-diffs session)
+    (if-let* ((current-session (omp-ade-mcp--get-current-session)))
+        (omp-ade-mcp-session-active-diffs current-session)
       ;; No session found - return nil
       nil)))
 
-(defun omp-ide-mcp--create-diff-buffers (old-file-path new-file-contents tab-name)
+(defun omp-ade-mcp--create-diff-buffers (old-file-path new-file-contents tab-name)
   "Create buffers for diff comparison.
 OLD-FILE-PATH is the path to the original file.
 NEW-FILE-CONTENTS is the new content to diff against.
@@ -156,13 +156,13 @@ Returns a cons cell (buffer-A . buffer-B)."
               (funcall mode)
             (error
              ;; If mode activation fails (e.g., syntax errors), use fundamental-mode
-             (omp-ide-debug "Failed to activate %s for diff buffer: %s. Using fundamental-mode."
+             (omp-ade-debug "Failed to activate %s for diff buffer: %s. Using fundamental-mode."
                             mode (error-message-string err))
              (fundamental-mode))))))
 
     (cons buffer-A buffer-B)))
 
-(defun omp-ide-mcp--setup-diff-hooks (tab-name session saved-winconf)
+(defun omp-ade-mcp--setup-diff-hooks (tab-name session saved-winconf)
   "Set up ediff hooks for TAB-NAME with SESSION and SAVED-WINCONF.
 Returns a cons cell (before-setup-hook-fn . startup-hook-fn)."
   (let* ((captured-tab-name tab-name)
@@ -180,18 +180,18 @@ Returns a cons cell (before-setup-hook-fn . startup-hook-fn)."
     ;; Define the startup hook function with lexical closure
     (setq startup-hook-fn
           (lambda ()
-            (omp-ide-mcp--handle-ediff-startup
+            (omp-ade-mcp--handle-ediff-startup
              captured-tab-name captured-session captured-winconf startup-hook-fn)))
 
     (cons before-setup-hook-fn startup-hook-fn)))
 
-(defun omp-ide-mcp--handle-ediff-startup (tab-name session saved-winconf startup-hook-fn)
+(defun omp-ade-mcp--handle-ediff-startup (tab-name session saved-winconf startup-hook-fn)
   "Handle ediff startup for TAB-NAME with SESSION and SAVED-WINCONF.
 STARTUP-HOOK-FN is the hook function to remove after use."
   ;; Capture the control buffer and store it in diff-info
   (when ediff-control-buffer
     ;; Store the control buffer in our diff-info
-    (let ((active-diffs (omp-ide-mcp--get-active-diffs session))
+    (let ((active-diffs (omp-ade-mcp--get-active-diffs session))
           (control-buffer ediff-control-buffer))
       (when-let* ((diff-info (gethash tab-name active-diffs)))
         (setf (alist-get 'control-buffer diff-info) control-buffer)
@@ -202,12 +202,12 @@ STARTUP-HOOK-FN is the hook function to remove after use."
       (setq-local ediff-quit-hook
                   (list (lambda ()
                           ;; Check if this quit was initiated by Claude
-                          (let* ((active-diffs (omp-ide-mcp--get-active-diffs session))
+                          (let* ((active-diffs (omp-ade-mcp--get-active-diffs session))
                                  (diff-info (gethash tab-name active-diffs))
                                  (quit-from-claude (alist-get 'quit-from-claude diff-info)))
                             (unless quit-from-claude
                               ;; Only handle quit if not initiated by Claude
-                              (omp-ide-mcp--handle-ediff-quit
+                              (omp-ade-mcp--handle-ediff-quit
                                tab-name
                                session)))
                           ;; Always restore window configuration
@@ -223,29 +223,29 @@ STARTUP-HOOK-FN is the hook function to remove after use."
     (let ((original-window (selected-window))
           (claude-window nil))
       ;; Restore Claude side window only if user wants it shown during ediff
-      (when omp-ide-show-claude-window-in-ediff
+      (when omp-ade-show-claude-window-in-ediff
         (when-let* ((project-dir
-                     (omp-ide-mcp-session-project-dir session)))
+                     (omp-ade-mcp-session-project-dir session)))
           (let* ((core-session
-                  (omp-ide--get-session
-                   (omp-ide-mcp-session-id session)))
+                  (omp-ade--get-session
+                   (omp-ade-mcp-session-id session)))
                  (claude-buffer
                   (or (and core-session
                            (buffer-live-p
-                            (omp-ide-session-buffer core-session))
-                           (omp-ide-session-buffer core-session))
+                            (omp-ade-session-buffer core-session))
+                           (omp-ade-session-buffer core-session))
                       (get-buffer
-                       (omp-ide--get-buffer-name project-dir)))))
+                       (omp-ade--get-buffer-name project-dir)))))
             (when (buffer-live-p claude-buffer)
               ;; Display Claude buffer in side window and save the window.
               (setq claude-window
-                    (omp-ide--display-buffer-in-side-window
+                    (omp-ade--display-buffer-in-side-window
                      claude-buffer))))))
 
       ;; Handle focus based on user preference
       (cond
        ;; If user wants Claude window focus and it's visible, select it
-       ((and omp-ide-focus-claude-after-ediff claude-window)
+       ((and omp-ade-focus-claude-after-ediff claude-window)
         (select-window claude-window))
        ;; Otherwise, restore the original window (which might be one of the ediff windows)
        (t
@@ -256,7 +256,7 @@ STARTUP-HOOK-FN is the hook function to remove after use."
 
 ;;; Tool Handler Functions
 
-(defun omp-ide-mcp-handle-open-file (arguments)
+(defun omp-ade-mcp-handle-open-file (arguments)
   "Open a file with optional text selection.
 ARGUMENTS should contain:
 - `path': File path to open
@@ -276,7 +276,7 @@ ARGUMENTS should contain:
           (find-file path)
           ;; Set up buffer cache hooks for the newly opened file
           (with-current-buffer (current-buffer)
-            (omp-ide-mcp--setup-buffer-cache-hooks))
+            (omp-ade-mcp--setup-buffer-cache-hooks))
           ;; Text pattern selection takes precedence over line numbers
           (cond
            ;; Both start and end text patterns provided
@@ -321,7 +321,7 @@ ARGUMENTS should contain:
        (signal 'mcp-error (list (format "Failed to open file: %s"
                                         (error-message-string err))))))))
 
-(defun omp-ide-mcp--get-current-selection-in-buffer (_arguments)
+(defun omp-ade-mcp--get-current-selection-in-buffer (_arguments)
   "Get the selected text and its context from the current buffer."
   (let ((file-path (or (buffer-file-name) ""))
         (file-url (when (buffer-file-name)
@@ -385,28 +385,28 @@ ARGUMENTS should contain:
                                 (character . ,cursor-col)))
                         (isEmpty . t)))))))))
 
-(defun omp-ide-mcp-handle-get-current-selection (arguments)
+(defun omp-ade-mcp-handle-get-current-selection (arguments)
   "Get the current selection for the session handling ARGUMENTS."
   (let ((owner-buffer
-         (and omp-ide-mcp--current-message-session
-              (omp-ide-mcp-session-last-buffer
-               omp-ide-mcp--current-message-session))))
+         (and omp-ade-mcp--current-message-session
+              (omp-ade-mcp-session-last-buffer
+               omp-ade-mcp--current-message-session))))
     (if (buffer-live-p owner-buffer)
         (with-current-buffer owner-buffer
-          (omp-ide-mcp--get-current-selection-in-buffer arguments))
-      (omp-ide-mcp--get-current-selection-in-buffer arguments))))
+          (omp-ade-mcp--get-current-selection-in-buffer arguments))
+      (omp-ade-mcp--get-current-selection-in-buffer arguments))))
 
-(defun omp-ide-mcp-handle-get-open-editors (_arguments)
+(defun omp-ade-mcp-handle-get-open-editors (_arguments)
   "Get list of all open editors/buffers with file paths."
-  (let* ((owner omp-ide-mcp--current-message-session)
+  (let* ((owner omp-ade-mcp--current-message-session)
          (editors '())
          (project-dir
           (or (and owner
-                   (omp-ide-mcp-session-project-dir owner))
-              (omp-ide-mcp--get-buffer-project)))
+                   (omp-ade-mcp-session-project-dir owner))
+              (omp-ade-mcp--get-buffer-project)))
          (active-buffer
           (or (and owner
-                   (omp-ide-mcp-session-last-buffer owner))
+                   (omp-ade-mcp-session-last-buffer owner))
               (current-buffer))))
     (dolist (buffer (buffer-list))
       (when-let* ((file (buffer-file-name buffer)))
@@ -422,23 +422,23 @@ ARGUMENTS should contain:
                 editors))))
     `((editors . ,(vconcat (nreverse editors))))))
 
-(defun omp-ide-mcp-handle-get-workspace-folders (_arguments)
+(defun omp-ade-mcp-handle-get-workspace-folders (_arguments)
   "Get the current workspace folders (project roots)."
   ;; Return the specific project directory for this MCP instance
-  (let ((project-dir (or (and omp-ide-mcp--current-message-session
-                              (omp-ide-mcp-session-project-dir
-                               omp-ide-mcp--current-message-session))
-                         (omp-ide-mcp--get-buffer-project)
+  (let ((project-dir (or (and omp-ade-mcp--current-message-session
+                              (omp-ade-mcp-session-project-dir
+                               omp-ade-mcp--current-message-session))
+                         (omp-ade-mcp--get-buffer-project)
                          default-directory)))
     `((folders . ,(vconcat (list (expand-file-name project-dir)))))))
 
-(defun omp-ide-mcp-handle-get-diagnostics (arguments &optional session)
+(defun omp-ade-mcp-handle-get-diagnostics (arguments &optional session)
   "Get diagnostics (errors/warnings) for the current workspace.
 ARGUMENTS may contain an optional `uri' parameter.
 Optional SESSION contains the MCP session context."
-  (omp-ide-diagnostics-handler arguments session))
+  (omp-ade-diagnostics-handler arguments session))
 
-(defun omp-ide-mcp-handle-save-document (arguments)
+(defun omp-ade-mcp-handle-save-document (arguments)
   "Save a document.
 ARGUMENTS should contain `path' of the file to save."
   (let ((path (alist-get 'path arguments)))
@@ -457,7 +457,7 @@ ARGUMENTS should contain `path' of the file to save."
        (signal 'mcp-error (list (format "Failed to save: %s"
                                         (error-message-string err))))))))
 
-(defun omp-ide-mcp-handle-close-tab (arguments)
+(defun omp-ade-mcp-handle-close-tab (arguments)
   "Close a tab/buffer.
 ARGUMENTS should contain `path' or `tab_name' of the file to close."
   (let ((path (alist-get 'path arguments))
@@ -476,23 +476,23 @@ ARGUMENTS should contain `path' or `tab_name' of the file to close."
      (tab-name
       (let* ((found-session nil)
              (found-diff-info nil))
-        (if omp-ide-mcp--current-message-session
-            (setq found-session omp-ide-mcp--current-message-session
+        (if omp-ade-mcp--current-message-session
+            (setq found-session omp-ade-mcp--current-message-session
                   found-diff-info
                   (gethash
                    tab-name
-                   (omp-ide-mcp-session-active-diffs found-session)))
+                   (omp-ade-mcp-session-active-diffs found-session)))
           ;; Legacy direct calls have no request owner, so search all sessions.
           (catch 'found
             (maphash (lambda (_session-id session)
                        (let* ((session-diffs
-                               (omp-ide-mcp-session-active-diffs session))
+                               (omp-ade-mcp-session-active-diffs session))
                               (diff-info (gethash tab-name session-diffs)))
                          (when diff-info
                            (setq found-session session
                                  found-diff-info diff-info)
                            (throw 'found t))))
-                     omp-ide-mcp--sessions)))
+                     omp-ade-mcp--sessions)))
         (if found-diff-info
             (progn
               ;; Check if ediff is still active and quit it using stored control buffer
@@ -510,7 +510,7 @@ ARGUMENTS should contain `path' or `tab_name' of the file to close."
                       (setf (alist-get 'fine-diff-buffer found-diff-info) ediff-fine-diff-buffer))
                     (when (and (boundp 'ediff-custom-diff-buffer) ediff-custom-diff-buffer)
                       (setf (alist-get 'custom-diff-buffer found-diff-info) ediff-custom-diff-buffer)))
-                  (puthash tab-name found-diff-info (omp-ide-mcp-session-active-diffs found-session))
+                  (puthash tab-name found-diff-info (omp-ade-mcp-session-active-diffs found-session))
                   ;; Use ediff's proper quit mechanism if available
                   (condition-case err
                       (if (fboundp 'ediff-really-quit)
@@ -522,13 +522,13 @@ ARGUMENTS should contain `path' or `tab_name' of the file to close."
                     (error
                      ;; If ediff-really-quit fails (e.g., side window issues),
                      ;; just kill the control buffer directly
-                     (omp-ide-debug "Error quitting ediff: %s. Killing control buffer directly."
+                     (omp-ade-debug "Error quitting ediff: %s. Killing control buffer directly."
                                     (error-message-string err))
                      (when (buffer-live-p control-buf)
                        (kill-buffer control-buf))))))
 
               ;; Clean up the diff buffers with the found session
-              (omp-ide-mcp--cleanup-diff tab-name found-session)
+              (omp-ade-mcp--cleanup-diff tab-name found-session)
 
               ;; Return in VS Code format
               (list `((type . "text")
@@ -546,7 +546,7 @@ ARGUMENTS should contain `path' or `tab_name' of the file to close."
      (t
       (signal 'mcp-error '("Either 'path' or 'tab_name' must be provided"))))))
 
-(defun omp-ide-mcp-handle-open-diff (arguments)
+(defun omp-ade-mcp-handle-open-diff (arguments)
   "Open a diff view using ediff.
 ARGUMENTS should contain:
 - `old_file_path': Original file path
@@ -563,25 +563,25 @@ ARGUMENTS should contain:
       (signal 'mcp-error '("Missing required parameters for openDiff")))
 
     ;; Try to find session based on the file being diffed first
-    (setq session (or (omp-ide-mcp--find-session-for-file old-file-path)
+    (setq session (or (omp-ade-mcp--find-session-for-file old-file-path)
                       ;; Fall back to current buffer's session
-                      (omp-ide-mcp--get-current-session)))
+                      (omp-ade-mcp--get-current-session)))
 
     ;; Ensure we have a valid session
     (unless session
       (signal 'mcp-error '("No active MCP session found")))
 
     ;; Get the active diffs for this specific session
-    (let ((active-diffs (omp-ide-mcp--get-active-diffs session)))
+    (let ((active-diffs (omp-ade-mcp--get-active-diffs session)))
       ;; Check if there's already a diff with this tab_name
       (when-let* ((existing-diff (gethash tab-name active-diffs)))
         ;; Clean up existing diff
-        (omp-ide-mcp--cleanup-diff tab-name session)))
+        (omp-ade-mcp--cleanup-diff tab-name session)))
 
     ;; Switch to original tab if we're on a different one (when configured)
-    (when (and omp-ide-switch-tab-on-ediff
-               (omp-ide-mcp-session-original-tab session))
-      (let ((original-tab (omp-ide-mcp-session-original-tab session)))
+    (when (and omp-ade-switch-tab-on-ediff
+               (omp-ade-mcp-session-original-tab session))
+      (let ((original-tab (omp-ade-mcp-session-original-tab session)))
         (when (and (fboundp 'tab-bar-mode)
                    tab-bar-mode
                    (fboundp 'tab-bar--current-tab)
@@ -596,14 +596,14 @@ ARGUMENTS should contain:
 
     ;; Save current window configuration
     (let* ((saved-winconf (current-window-configuration))
-           (buffers (omp-ide-mcp--create-diff-buffers
+           (buffers (omp-ade-mcp--create-diff-buffers
                      old-file-path new-file-contents tab-name))
            (buffer-A (car buffers))
            (buffer-B (cdr buffers))
            (file-exists (file-exists-p old-file-path)))
 
       ;; Store diff session info with session reference
-      (let ((active-diffs (omp-ide-mcp--get-active-diffs session)))
+      (let ((active-diffs (omp-ade-mcp--get-active-diffs session)))
         (puthash tab-name
                  `((buffer-A . ,buffer-A)
                    (buffer-B . ,buffer-B)
@@ -616,7 +616,7 @@ ARGUMENTS should contain:
                  active-diffs))
 
       ;; Set up startup hook to configure ediff after it's fully initialized
-      (let* ((hooks (omp-ide-mcp--setup-diff-hooks tab-name session saved-winconf))
+      (let* ((hooks (omp-ade-mcp--setup-diff-hooks tab-name session saved-winconf))
              (before-setup-hook-fn (car hooks))
              (startup-hook-fn (cdr hooks)))
 
@@ -651,7 +651,7 @@ ARGUMENTS should contain:
            ;; Handle ediff startup errors
            (when buffer-B
              (kill-buffer buffer-B))
-           (let ((active-diffs (omp-ide-mcp--get-active-diffs session)))
+           (let ((active-diffs (omp-ade-mcp--get-active-diffs session)))
              (remhash tab-name active-diffs))
            ;; Remove the hooks we added
            (remove-hook 'ediff-before-setup-hook before-setup-hook-fn)
@@ -664,13 +664,13 @@ ARGUMENTS should contain:
           (unique-key . ,tab-name)
           (session . ,session))))))
 
-(defun omp-ide-mcp--handle-ediff-quit (tab-name &optional session)
+(defun omp-ade-mcp--handle-ediff-quit (tab-name &optional session)
   "Handle ediff quit for TAB-NAME.
 Prompts user to accept/reject changes and sends appropriate MCP response.
 SESSION is the MCP session to use - if not provided, uses diff-info stored
 session."
   (let* ((temp-session session)  ; Store the passed session
-         (active-diffs (omp-ide-mcp--get-active-diffs temp-session))
+         (active-diffs (omp-ade-mcp--get-active-diffs temp-session))
          (diff-info (gethash tab-name active-diffs)))
     (if (not diff-info)
         ;; Already cleaned up, just exit
@@ -681,7 +681,7 @@ session."
       ;; Process the diff
       (let* ((buffer-B (alist-get 'buffer-B diff-info))
              (final-session (or temp-session
-                                (omp-ide-mcp--get-current-session))))
+                                (omp-ade-mcp--get-current-session))))
 
         (let ((accept-changes (y-or-n-p "Accept the changes? ")))
 
@@ -689,7 +689,7 @@ session."
           ;; so we don't need to restore it here
 
           ;; Defer the response to ensure ediff cleanup completes first
-          (run-with-idle-timer omp-ide-mcp-handlers-idle-timer-delay nil
+          (run-with-idle-timer omp-ade-mcp-handlers-idle-timer-delay nil
                                (lambda ()
                                  ;; The prompt and this idle wait let MCP
                                  ;; messages run.  A `close_tab' or a new
@@ -705,7 +705,7 @@ session."
                                          ;; Just return the content that should be saved
 
                                          ;; Send FILE_SAVED response with the new content
-                                         (omp-ide-mcp-complete-deferred
+                                         (omp-ade-mcp-complete-deferred
                                           final-session
                                           "openDiff"
                                           (list `((type . "text") (text . "FILE_SAVED"))
@@ -714,7 +714,7 @@ session."
 
                                      ;; User rejected changes, or the proposed
                                      ;; buffer is gone - send DIFF_REJECTED
-                                     (omp-ide-mcp-complete-deferred
+                                     (omp-ade-mcp-complete-deferred
                                       final-session
                                       "openDiff"
                                       (list `((type . "text") (text . "DIFF_REJECTED"))
@@ -724,15 +724,15 @@ session."
                                    ;; Mark that we've responded so close_tab knows ediff should be cleaned up
                                    ;; Don't clean up immediately - let ediff quit process complete first
                                    (when final-session
-                                     (let ((session-diffs (omp-ide-mcp--get-active-diffs final-session)))
+                                     (let ((session-diffs (omp-ade-mcp--get-active-diffs final-session)))
                                        (puthash tab-name
                                                 (cons '(responded . t) diff-info)
                                                 session-diffs)))))))))))
 
-(defun omp-ide-mcp--cleanup-diff (tab-name &optional session)
+(defun omp-ade-mcp--cleanup-diff (tab-name &optional session)
   "Clean up diff session for TAB-NAME.
 SESSION is the MCP session to use - if not provided, tries to determine it."
-  (let ((active-diffs (omp-ide-mcp--get-active-diffs session)))
+  (let ((active-diffs (omp-ade-mcp--get-active-diffs session)))
     (when-let* ((diff-info (gethash tab-name active-diffs)))
       ;; If session wasn't provided, try to get it from diff-info
       (unless session
@@ -750,7 +750,7 @@ SESSION is the MCP session to use - if not provided, tries to determine it."
         (when (and control-buf (buffer-live-p control-buf))
           (with-current-buffer control-buf
             ;; Capture all ediff-related buffers
-            (omp-ide-debug "Capturing ediff buffers from control buffer")
+            (omp-ade-debug "Capturing ediff buffers from control buffer")
             (when (and (boundp 'ediff-error-buffer) ediff-error-buffer (not error-buffer))
               (setq error-buffer ediff-error-buffer))
             (when (and (boundp 'ediff-diff-buffer) ediff-diff-buffer (not diff-buffer))
@@ -764,7 +764,7 @@ SESSION is the MCP session to use - if not provided, tries to determine it."
         ;; Kill all the auxiliary buffers
         (dolist (buf (list error-buffer diff-buffer fine-diff-buffer custom-diff-buffer))
           (when (and buf (buffer-live-p buf))
-            (omp-ide-debug "Killing ediff auxiliary buffer: %s" (buffer-name buf))
+            (omp-ade-debug "Killing ediff auxiliary buffer: %s" (buffer-name buf))
             (kill-buffer buf)))
         ;; Kill the temporary buffer (buffer B)
         (when (and buffer-B (buffer-live-p buffer-B))
@@ -776,31 +776,31 @@ SESSION is the MCP session to use - if not provided, tries to determine it."
         ;; Remove from active diffs
         (remhash tab-name active-diffs)))))
 
-(defun omp-ide-mcp-handle-close-all-diff-tabs (_arguments)
+(defun omp-ade-mcp-handle-close-all-diff-tabs (_arguments)
   "Close all diff tabs/buffers for the current session only."
   (let ((closed-count 0)
-        (current-session (omp-ide-mcp--get-current-session)))
+        (current-session (omp-ade-mcp--get-current-session)))
     (if current-session
         ;; Only clean up diffs for the current session
-        (let ((session-diffs (omp-ide-mcp-session-active-diffs current-session)))
+        (let ((session-diffs (omp-ade-mcp-session-active-diffs current-session)))
           (maphash (lambda (tab-name _diff-info)
-                     (omp-ide-mcp--cleanup-diff tab-name current-session)
+                     (omp-ade-mcp--cleanup-diff tab-name current-session)
                      (setq closed-count (1+ closed-count)))
                    session-diffs))
       ;; Fallback to project directory if no current session
-      (when-let* ((project-dir (omp-ide-mcp--get-buffer-project)))
-        (when-let* ((session (omp-ide-mcp--get-session-for-project
+      (when-let* ((project-dir (omp-ade-mcp--get-buffer-project)))
+        (when-let* ((session (omp-ade-mcp--get-session-for-project
                               project-dir)))
-          (let ((session-diffs (omp-ide-mcp-session-active-diffs session)))
+          (let ((session-diffs (omp-ade-mcp-session-active-diffs session)))
             (maphash (lambda (tab-name _diff-info)
-                       (omp-ide-mcp--cleanup-diff tab-name session)
+                       (omp-ade-mcp--cleanup-diff tab-name session)
                        (setq closed-count (1+ closed-count)))
                      session-diffs)))))
     ;; Return success in VS Code format
     (list `((type . "text")
             (text . ,(format "CLOSED_%d_DIFF_TABS" closed-count))))))
 
-(defun omp-ide-mcp-handle-check-document-dirty (arguments)
+(defun omp-ade-mcp-handle-check-document-dirty (arguments)
   "Check if document is dirty.
 ARGUMENTS should contain `filePath`."
   (let ((path (alist-get 'filePath arguments)))
@@ -813,23 +813,23 @@ ARGUMENTS should contain `filePath`."
 
 ;;; Tool Registry - Set the values
 
-(defun omp-ide-mcp--build-tool-list ()
+(defun omp-ade-mcp--build-tool-list ()
   "Build the tool list, conditionally including ediff tools."
-  `(("openFile" . omp-ide-mcp-handle-open-file)
-    ("getCurrentSelection" . omp-ide-mcp-handle-get-current-selection)
-    ("getOpenEditors" . omp-ide-mcp-handle-get-open-editors)
-    ("getWorkspaceFolders" . omp-ide-mcp-handle-get-workspace-folders)
-    ("getDiagnostics" . omp-ide-mcp-handle-get-diagnostics)
-    ("saveDocument" . omp-ide-mcp-handle-save-document)
-    ("close_tab" . omp-ide-mcp-handle-close-tab)
-    ,@(when (bound-and-true-p omp-ide-use-ide-diff)
-        '(("openDiff" . omp-ide-mcp-handle-open-diff)
-          ("closeAllDiffTabs" . omp-ide-mcp-handle-close-all-diff-tabs)))
-    ("checkDocumentDirty" . omp-ide-mcp-handle-check-document-dirty)))
+  `(("openFile" . omp-ade-mcp-handle-open-file)
+    ("getCurrentSelection" . omp-ade-mcp-handle-get-current-selection)
+    ("getOpenEditors" . omp-ade-mcp-handle-get-open-editors)
+    ("getWorkspaceFolders" . omp-ade-mcp-handle-get-workspace-folders)
+    ("getDiagnostics" . omp-ade-mcp-handle-get-diagnostics)
+    ("saveDocument" . omp-ade-mcp-handle-save-document)
+    ("close_tab" . omp-ade-mcp-handle-close-tab)
+    ,@(when (bound-and-true-p omp-ade-use-ide-diff)
+        '(("openDiff" . omp-ade-mcp-handle-open-diff)
+          ("closeAllDiffTabs" . omp-ade-mcp-handle-close-all-diff-tabs)))
+    ("checkDocumentDirty" . omp-ade-mcp-handle-check-document-dirty)))
 
-(setq omp-ide-mcp-tools (omp-ide-mcp--build-tool-list))
+(setq omp-ade-mcp-tools (omp-ade-mcp--build-tool-list))
 
-(defun omp-ide-mcp--build-tool-schemas ()
+(defun omp-ade-mcp--build-tool-schemas ()
   "Build the tool schemas, conditionally including ediff tools."
   `(("openFile" . ((type . "object")
                    (properties . ((path . ((type . "string")
@@ -863,7 +863,7 @@ ARGUMENTS should contain `filePath`."
                                    (tab_name . ((type . "string")
                                                 (description . "Name of the tab to close")))))
                     (required . [])))
-    ,@(when (bound-and-true-p omp-ide-use-ide-diff)
+    ,@(when (bound-and-true-p omp-ade-use-ide-diff)
         '(("openDiff" . ((type . "object")
                          (properties . ((old_file_path . ((type . "string")
                                                           (description . "Path to the original file")))
@@ -881,9 +881,9 @@ ARGUMENTS should contain `filePath`."
                                                          (description . "Path to the file to check")))))
                              (required . ["filePath"])))))
 
-(setq omp-ide-mcp-tool-schemas (omp-ide-mcp--build-tool-schemas))
+(setq omp-ade-mcp-tool-schemas (omp-ade-mcp--build-tool-schemas))
 
-(defun omp-ide-mcp--build-tool-descriptions ()
+(defun omp-ade-mcp--build-tool-descriptions ()
   "Build the tool descriptions, conditionally including ediff tools."
   `(("openFile" . "Open a file in the editor and optionally select a range of text")
     ("getCurrentSelection" . "Get the currently selected text and its location")
@@ -892,13 +892,13 @@ ARGUMENTS should contain `filePath`."
     ("getDiagnostics" . "Get language diagnostics from Emacs")
     ("saveDocument" . "Save a document to disk")
     ("close_tab" . "Close a tab/buffer")
-    ,@(when (bound-and-true-p omp-ide-use-ide-diff)
+    ,@(when (bound-and-true-p omp-ade-use-ide-diff)
         '(("openDiff" . "Open a diff view comparing old and new file contents")
           ("closeAllDiffTabs" . "Close all open diff tabs in the current session")))
     ("checkDocumentDirty" . "Check if a document has unsaved changes")))
 
-(setq omp-ide-mcp-tool-descriptions (omp-ide-mcp--build-tool-descriptions))
+(setq omp-ade-mcp-tool-descriptions (omp-ade-mcp--build-tool-descriptions))
 
-(provide 'omp-ide-mcp-handlers)
+(provide 'omp-ade-mcp-handlers)
 
-;;; omp-ide-mcp-handlers.el ends here
+;;; omp-ade-mcp-handlers.el ends here

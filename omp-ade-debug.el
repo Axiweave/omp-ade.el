@@ -1,4 +1,4 @@
-;;; omp-ide-debug.el --- Debug logging for OMP IDE  -*- lexical-binding: t; -*-
+;;; omp-ade-debug.el --- Debug logging for OMP ADE  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2025 Yoav Orot
 
@@ -23,7 +23,7 @@
 
 ;;; Commentary:
 
-;; This file provides debug logging functionality for OMP IDE.
+;; This file provides debug logging functionality for OMP ADE.
 ;; It supports structured logging of WebSocket messages, JSON-RPC
 ;; communication, and general debug information with session context.
 
@@ -34,26 +34,26 @@
 
 ;;; Customization
 
-(defcustom omp-ide-debug nil
-  "When non-nil, enable debug logging for OMP IDE."
+(defcustom omp-ade-debug nil
+  "When non-nil, enable debug logging for OMP ADE."
   :type 'boolean
-  :group 'omp-ide)
+  :group 'omp-ade)
 
-(defcustom omp-ide-log-with-context t
+(defcustom omp-ade-log-with-context t
   "When non-nil, include session context in log messages."
   :type 'boolean
-  :group 'omp-ide)
+  :group 'omp-ade)
 
-(defcustom omp-ide-debug-buffer "*omp-ide-debug*"
+(defcustom omp-ade-debug-buffer "*omp-ade-debug*"
   "Buffer name for debug output."
   :type 'string
-  :group 'omp-ide)
+  :group 'omp-ade)
 
 ;;; Debug Functions
 
-(defun omp-ide--get-session-context ()
+(defun omp-ade--get-session-context ()
   "Get current session context for logging."
-  (if omp-ide-log-with-context
+  (if omp-ade-log-with-context
       (format "[%s]" (or (ignore-errors
                            (file-name-nondirectory
                             (directory-file-name
@@ -61,36 +61,36 @@
                          "no-project"))
     ""))
 
-(defmacro omp-ide-debug (format-string &rest args)
+(defmacro omp-ade-debug (format-string &rest args)
   "Log debug message with FORMAT-STRING and ARGS if debug is enabled.
 This is a macro to avoid evaluating ARGS when debugging is disabled."
-  `(when omp-ide-debug
+  `(when omp-ade-debug
      (let ((message (format ,format-string ,@args))
            (timestamp (format-time-string "%Y-%m-%d %H:%M:%S"))
-           (context (omp-ide--get-session-context)))
-       (with-current-buffer (get-buffer-create omp-ide-debug-buffer)
+           (context (omp-ade--get-session-context)))
+       (with-current-buffer (get-buffer-create omp-ade-debug-buffer)
          (goto-char (point-max))
          (insert (format "%s %s%s\n" timestamp context message))))))
 
-(defun omp-ide-log (format-string &rest args)
+(defun omp-ade-log (format-string &rest args)
   "Log message with FORMAT-STRING and ARGS."
   (let ((message (apply #'format format-string args)))
-    (message "%s %s" (omp-ide--get-session-context) message)))
+    (message "%s %s" (omp-ade--get-session-context) message)))
 
 ;;;###autoload
-(defun omp-ide-show-debug ()
+(defun omp-ade-show-debug ()
   "Show the debug buffer."
   (interactive)
-  (display-buffer (get-buffer-create omp-ide-debug-buffer)))
+  (display-buffer (get-buffer-create omp-ade-debug-buffer)))
 
 ;;;###autoload
-(defun omp-ide-clear-debug ()
+(defun omp-ade-clear-debug ()
   "Clear the debug buffer."
   (interactive)
-  (with-current-buffer (get-buffer-create omp-ide-debug-buffer)
+  (with-current-buffer (get-buffer-create omp-ade-debug-buffer)
     (erase-buffer)
     (message "Debug buffer cleared")))
 
-(provide 'omp-ide-debug)
+(provide 'omp-ade-debug)
 
-;;; omp-ide-debug.el ends here
+;;; omp-ade-debug.el ends here

@@ -4,7 +4,7 @@ status: accepted
 
 # Agent state is one field; viewing a result folds `done`/`failed` into `idle`
 
-Oh My Pi reports its turn state (`idle`, `working`, `needs-input`, `done`, `failed`) over MCP, and the manager shows it as a gutter glyph and row face. We keep a single buffer-local value, `omp-ide-session-agent-state`, and let Emacs rewrite `done` and `failed` to `idle` when the session buffer is visible in a focused frame, either at arrival or on a later visibility change. `needs-input` is never rewritten. The gutter therefore answers "do I need to look", and a seen result vanishes.
+Oh My Pi reports its turn state (`idle`, `working`, `needs-input`, `done`, `failed`) over MCP, and the manager shows it as a gutter glyph and row face. We keep a single buffer-local value, `omp-ade-session-agent-state`, and let Emacs rewrite `done` and `failed` to `idle` when the session buffer is visible in a focused frame, either at arrival or on a later visibility change. `needs-input` is never rewritten. The gutter therefore answers "do I need to look", and a seen result vanishes.
 
 ## Considered option: separate `unread` flag
 
@@ -16,4 +16,4 @@ Reference tools (cmux `markUnread`, herdr's `unseen`/`seen` ranking) keep the re
 - Explicit manager clears and switches also acknowledge results, even with output-idle monitoring disabled. If no terminal result has arrived, Emacs keeps a pending acknowledgment without disabling output detection. The next `done` or `failed` report consumes it. A `working` or `needs-input` report resets it first, so later results remain visible. This uses reported activity as the boundary, not a transport owner change.
 - `idle` still arrives from Oh My Pi on its own: aborted turn, focus of a non-streaming session, startup, and reconnect re-announce.
 - Oh My Pi publishes the turn result at `turn_end`, when the final text is on screen, not at `agent_end` after advisor catch-up (up to 30s). Emacs cannot detect that gap itself, so a late `done` would mark a result the user already read.
-- Output idle (`omp-ide-session-idle-p`, the bell) is a separate field and path. It is untouched by this decision.
+- Output idle (`omp-ade-session-idle-p`, the bell) is a separate field and path. It is untouched by this decision.

@@ -1,4 +1,4 @@
-;;; omp-ide-mcp-server.el --- MCP tools server for OMP IDE  -*- lexical-binding: t; -*-
+;;; omp-ade-mcp-server.el --- MCP tools server for OMP ADE  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2025 Yoav Orot
 
@@ -36,35 +36,35 @@
 
 (require 'cl-lib)
 (require 'json)
-(require 'omp-ide-debug)
+(require 'omp-ade-debug)
 
 ;; Forward declarations
 (declare-function ws-process "web-server" (server))
-(declare-function omp-ide-mcp-http-server-start "omp-ide-mcp-http-server" (handler &optional port))
-(declare-function omp-ide-mcp-http-server-stop "omp-ide-mcp-http-server" (server))
+(declare-function omp-ade-mcp-http-server-start "omp-ade-mcp-http-server" (handler &optional port))
+(declare-function omp-ade-mcp-http-server-stop "omp-ade-mcp-http-server" (server))
 
 ;;; Customization
 
-(defgroup omp-ide-mcp-server nil
-  "MCP tools server settings for OMP IDE."
-  :group 'omp-ide
-  :prefix "omp-ide-mcp-server-")
+(defgroup omp-ade-mcp-server nil
+  "MCP tools server settings for OMP ADE."
+  :group 'omp-ade
+  :prefix "omp-ade-mcp-server-")
 
-(defcustom omp-ide-enable-mcp-server nil
+(defcustom omp-ade-enable-mcp-server nil
   "Enable MCP tools server for exposing Emacs functions to Claude.
 When enabled, a separate MCP server will be started to provide
 Claude with access to configured Emacs functions."
   :type 'boolean
-  :group 'omp-ide-mcp-server)
+  :group 'omp-ade-mcp-server)
 
-(defcustom omp-ide-mcp-server-port nil
+(defcustom omp-ade-mcp-server-port nil
   "Port for the MCP tools server.
 If nil, a random available port will be selected automatically."
   :type '(choice (const :tag "Auto-select" nil)
                  (integer :tag "Fixed port"))
-  :group 'omp-ide-mcp-server)
+  :group 'omp-ade-mcp-server)
 
-(defcustom omp-ide-mcp-server-tools nil
+(defcustom omp-ade-mcp-server-tools nil
   "Alist of Emacs functions to expose via MCP tools server.
 Each entry is (FUNCTION . PLIST) where PLIST contains:
   :description - Human-readable description of the function
@@ -76,34 +76,34 @@ Each entry is (FUNCTION . PLIST) where PLIST contains:
   :type '(alist :key-type symbol
                 :value-type (plist :key-type keyword
                                    :value-type sexp))
-  :group 'omp-ide-mcp-server)
+  :group 'omp-ade-mcp-server)
 
 ;;; State Management
 
-(defvar omp-ide-mcp-server--server nil
+(defvar omp-ade-mcp-server--server nil
   "The MCP tools server process.")
 
-(defvar omp-ide-mcp-server--port nil
+(defvar omp-ade-mcp-server--port nil
   "The port the MCP tools server is running on.")
 
-(defvar omp-ide-mcp-server--session-count 0
+(defvar omp-ade-mcp-server--session-count 0
   "Number of active Claude sessions using the MCP tools server.")
 
-(defvar omp-ide-mcp-server--sessions (make-hash-table :test 'equal)
+(defvar omp-ade-mcp-server--sessions (make-hash-table :test 'equal)
   "Hash table mapping session IDs to session contexts.
 Each entry contains a plist with session information:
   :project-dir - The project directory for the session
   :buffer - The Session buffer
   :start-time - When the session was started")
 
-(defvar omp-ide-mcp-server--current-session-id nil
+(defvar omp-ade-mcp-server--current-session-id nil
   "The session ID for the current MCP tool request.
 This is dynamically bound during tool execution.")
 
 ;;; Tool Definition Functions
 
-(defun omp-ide-make-tool (&rest slots)
-  "Make a OMP IDE tool for MCP use.
+(defun omp-ade-make-tool (&rest slots)
+  "Make an OMP ADE tool for MCP use.
 
 The following keyword arguments are available:
 
@@ -127,7 +127,7 @@ takes no arguments.  Each plist in ARGS should have the following keys:
 
 CATEGORY: A string indicating a category for the tool (optional).
 
-The tool is automatically added to `omp-ide-mcp-server-tools'.
+The tool is automatically added to `omp-ade-mcp-server-tools'.
 Returns the tool specification for convenience."
   (let ((function (plist-get slots :function))
         (name (plist-get slots :name))
@@ -151,13 +151,13 @@ Returns the tool specification for convenience."
       (when category
         (setq spec (plist-put spec :category category)))
       ;; Add to the tools list
-      (add-to-list 'omp-ide-mcp-server-tools spec)
+      (add-to-list 'omp-ade-mcp-server-tools spec)
       ;; Return the spec for convenience
       spec)))
 
 ;;; Format Detection and Conversion
 
-(defun omp-ide--tool-format-p (tool-spec)
+(defun omp-ade--tool-format-p (tool-spec)
   "Determine format of TOOL-SPEC.
 Returns `old' for (symbol . plist) format, `new' for plist format."
   (cond
@@ -173,12 +173,12 @@ Returns `old' for (symbol . plist) format, `new' for plist format."
    (t
     (error "Unknown tool format: %S" tool-spec))))
 
-(defun omp-ide--normalize-tool-spec (tool-spec)
+(defun omp-ade--normalize-tool-spec (tool-spec)
   "Convert TOOL-SPEC to normalized format for processing.
 Handles both old format: (func :description ... :parameters ...)
 and new format: (:function func :name ... :args ...).
 Returns a consistent plist format with :args."
-  (let ((format (omp-ide--tool-format-p tool-spec)))
+  (let ((format (omp-ade--tool-format-p tool-spec)))
     (cond
      ((eq format 'old)
       ;; Convert old format to new normalized format with :args
@@ -187,19 +187,19 @@ Returns a consistent plist format with :args."
              (description (plist-get plist :description))
              (parameters (plist-get plist :parameters)))
         ;; Emit deprecation warning
-        (message "Warning: Tool '%s' is using deprecated format. Please use `omp-ide-make-tool' instead."
+        (message "Warning: Tool '%s' is using deprecated format. Please use `omp-ade-make-tool' instead."
                  (symbol-name func))
         (list :function func
               :name (symbol-name func)
               :description description
-              :args (omp-ide--parameters-to-args parameters))))
+              :args (omp-ade--parameters-to-args parameters))))
      ((eq format 'new)
       ;; New format - already in the right format, just return it
       tool-spec)
      (t
       (error "Cannot normalize tool spec: %S" tool-spec)))))
 
-(defun omp-ide--parameters-to-args (parameters)
+(defun omp-ade--parameters-to-args (parameters)
   "Convert PARAMETERS (old format) to :args (new format).
 PARAMETERS is a list of plists with :name, :type, :description, :required.
 Returns a list of plists with :name, :type, :description, :optional."
@@ -229,36 +229,36 @@ Returns a list of plists with :name, :type, :description, :optional."
 
 ;;; Public Functions
 
-(defun omp-ide-mcp-server-ensure-server ()
+(defun omp-ade-mcp-server-ensure-server ()
   "Ensure the MCP tools server is running.
 Starts the server if not already running.
 Returns the port number on success, nil on failure."
-  (when omp-ide-enable-mcp-server
-    (unless (and omp-ide-mcp-server--server
-                 omp-ide-mcp-server--port
-                 (omp-ide-mcp-server--server-alive-p))
-      (omp-ide-mcp-server--start-server))
-    omp-ide-mcp-server--port))
+  (when omp-ade-enable-mcp-server
+    (unless (and omp-ade-mcp-server--server
+                 omp-ade-mcp-server--port
+                 (omp-ade-mcp-server--server-alive-p))
+      (omp-ade-mcp-server--start-server))
+    omp-ade-mcp-server--port))
 
-(defun omp-ide-mcp-server-get-port ()
+(defun omp-ade-mcp-server-get-port ()
   "Get the port number of the running MCP tools server.
 Returns nil if server is not running."
-  (when (and omp-ide-mcp-server--server
-             omp-ide-mcp-server--port
-             (omp-ide-mcp-server--server-alive-p))
-    omp-ide-mcp-server--port))
+  (when (and omp-ade-mcp-server--server
+             omp-ade-mcp-server--port
+             (omp-ade-mcp-server--server-alive-p))
+    omp-ade-mcp-server--port))
 
-(defun omp-ide-mcp-server-session-started (&optional session-id project-dir buffer)
+(defun omp-ade-mcp-server-session-started (&optional session-id project-dir buffer)
   "Notify that a Claude session has started.
 If SESSION-ID, PROJECT-DIR and BUFFER are provided, register the session.
 Increments the session counter."
-  (cl-incf omp-ide-mcp-server--session-count)
-  (omp-ide-debug "MCP session started. Count: %d"
-                 omp-ide-mcp-server--session-count)
+  (cl-incf omp-ade-mcp-server--session-count)
+  (omp-ade-debug "MCP session started. Count: %d"
+                 omp-ade-mcp-server--session-count)
   (when (and session-id project-dir buffer)
-    (omp-ide-mcp-server-register-session session-id project-dir buffer)))
+    (omp-ade-mcp-server-register-session session-id project-dir buffer)))
 
-(defun omp-ide-mcp-server-session-ended (&optional session-id)
+(defun omp-ade-mcp-server-session-ended (&optional session-id)
   "Notify that a Claude session has ended.
 If SESSION-ID is provided, unregister that specific session, and do
 nothing when it is no longer registered: the sentinel and a failed
@@ -266,19 +266,19 @@ launch can both report the same exit, and counting it twice would stop
 the shared server under other live sessions.
 Decrements the session counter and stops server if no sessions remain."
   (when (and (or (null session-id)
-                 (omp-ide-mcp-server-unregister-session session-id))
-             (> omp-ide-mcp-server--session-count 0))
-    (cl-decf omp-ide-mcp-server--session-count)
-    (omp-ide-debug "MCP session ended. Count: %d"
-                   omp-ide-mcp-server--session-count)
-    (when (= omp-ide-mcp-server--session-count 0)
-      (omp-ide-mcp-server--stop-server))))
+                 (omp-ade-mcp-server-unregister-session session-id))
+             (> omp-ade-mcp-server--session-count 0))
+    (cl-decf omp-ade-mcp-server--session-count)
+    (omp-ade-debug "MCP session ended. Count: %d"
+                   omp-ade-mcp-server--session-count)
+    (when (= omp-ade-mcp-server--session-count 0)
+      (omp-ade-mcp-server--stop-server))))
 
-(defun omp-ide-mcp-server-get-config (&optional session-id)
+(defun omp-ade-mcp-server-get-config (&optional session-id)
   "Get the MCP configuration for the tools server.
 If SESSION-ID is provided, includes it in the URL path.
 Returns an alist suitable for JSON encoding."
-  (when-let* ((port (omp-ide-mcp-server-get-port)))
+  (when-let* ((port (omp-ade-mcp-server-get-port)))
     (let* ((path (if session-id
                      (format "/mcp/%s" session-id)
                    "/mcp"))
@@ -287,62 +287,62 @@ Returns an alist suitable for JSON encoding."
                      (url . ,url))))
       `((mcpServers . ((emacs-tools . ,config)))))))
 
-(defun omp-ide-mcp-server-get-tool-names (&optional prefix)
+(defun omp-ade-mcp-server-get-tool-names (&optional prefix)
   "Get a list of all registered MCP tool names.
 If PREFIX is provided, prepend it to each tool name.
 This is useful for generating --allowedTools lists."
   (mapcar (lambda (tool-spec)
-            (let* ((normalized (omp-ide--normalize-tool-spec tool-spec))
+            (let* ((normalized (omp-ade--normalize-tool-spec tool-spec))
                    (tool-name (or (plist-get normalized :name)
                                   (symbol-name (plist-get normalized :function)))))
               (if prefix
                   (concat prefix tool-name)
                 tool-name)))
-          omp-ide-mcp-server-tools))
+          omp-ade-mcp-server-tools))
 
 ;;; Session Management Functions
 
-(defun omp-ide-mcp-server-register-session (session-id project-dir buffer)
+(defun omp-ade-mcp-server-register-session (session-id project-dir buffer)
   "Register a new session with SESSION-ID, PROJECT-DIR, and BUFFER."
   (puthash session-id
            (list :project-dir project-dir
                  :buffer buffer
                  :last-active-buffer nil
                  :start-time (current-time))
-           omp-ide-mcp-server--sessions)
-  (omp-ide-debug "Registered MCP session %s for project %s" session-id project-dir))
+           omp-ade-mcp-server--sessions)
+  (omp-ade-debug "Registered MCP session %s for project %s" session-id project-dir))
 
-(defun omp-ide-mcp-server-unregister-session (session-id)
+(defun omp-ade-mcp-server-unregister-session (session-id)
   "Unregister the session with SESSION-ID.
 Return non-nil when SESSION-ID was registered."
-  (when (gethash session-id omp-ide-mcp-server--sessions)
-    (remhash session-id omp-ide-mcp-server--sessions)
-    (omp-ide-debug "Unregistered MCP session %s" session-id)
+  (when (gethash session-id omp-ade-mcp-server--sessions)
+    (remhash session-id omp-ade-mcp-server--sessions)
+    (omp-ade-debug "Unregistered MCP session %s" session-id)
     t))
 
-(defun omp-ide-mcp-server-get-session-context (&optional session-id)
+(defun omp-ade-mcp-server-get-session-context (&optional session-id)
   "Get the context for SESSION-ID or the current session.
 Returns a plist with :project-dir and :buffer, or nil if not found."
-  (let ((id (or session-id omp-ide-mcp-server--current-session-id)))
+  (let ((id (or session-id omp-ade-mcp-server--current-session-id)))
     (when id
-      (gethash id omp-ide-mcp-server--sessions))))
+      (gethash id omp-ade-mcp-server--sessions))))
 
-(defun omp-ide-mcp-server-update-last-active-buffer (session-id buffer)
+(defun omp-ade-mcp-server-update-last-active-buffer (session-id buffer)
   "Update the last active buffer for SESSION-ID to BUFFER.
 This should be called when the user switches to a different buffer
 in the project to ensure MCP tools execute in the correct context."
-  (when-let* ((session (gethash session-id omp-ide-mcp-server--sessions)))
+  (when-let* ((session (gethash session-id omp-ade-mcp-server--sessions)))
     (plist-put session :last-active-buffer buffer)
-    (omp-ide-debug "Updated last active buffer for session %s to %s"
+    (omp-ade-debug "Updated last active buffer for session %s to %s"
                    session-id (buffer-name buffer))))
 
-(defmacro omp-ide-mcp-server-with-session-context (session-id &rest body)
+(defmacro omp-ade-mcp-server-with-session-context (session-id &rest body)
   "Execute BODY with the context of SESSION-ID.
 Sets the default-directory to the session's project directory
 and makes the session's buffer current if it exists.
 Prefers the last active buffer over the registered buffer."
   (declare (indent 1))
-  `(let* ((context (omp-ide-mcp-server-get-session-context ,session-id))
+  `(let* ((context (omp-ade-mcp-server-get-session-context ,session-id))
           (project-dir (plist-get context :project-dir))
           (last-active-buffer (plist-get context :last-active-buffer))
           (registered-buffer (plist-get context :buffer))
@@ -363,50 +363,50 @@ Prefers the last active buffer over the registered buffer."
 
 ;;; Internal Functions
 
-(defun omp-ide-mcp-server--server-alive-p ()
+(defun omp-ade-mcp-server--server-alive-p ()
   "Check if the MCP tools server is still alive."
-  (when omp-ide-mcp-server--server
+  (when omp-ade-mcp-server--server
     (condition-case nil
-        (let ((process (ws-process omp-ide-mcp-server--server)))
+        (let ((process (ws-process omp-ade-mcp-server--server)))
           (and process (process-live-p process)))
       (error nil))))
 
-(defun omp-ide-mcp-server--start-server ()
+(defun omp-ade-mcp-server--start-server ()
   "Start the MCP HTTP server."
   (condition-case err
       (progn
         ;; Load the server implementation
-        (require 'omp-ide-mcp-http-server)
+        (require 'omp-ade-mcp-http-server)
         ;; Check if web-server is available
         (unless (featurep 'web-server)
           (error "The web-server package is required for MCP tools support. Please install it with: M-x package-install RET web-server RET"))
         ;; Start the server
-        (let ((result (omp-ide-mcp-http-server-start
-                       omp-ide-mcp-server-port)))
-          (setq omp-ide-mcp-server--server (car result)
-                omp-ide-mcp-server--port (cdr result))
-          omp-ide-mcp-server--port))
+        (let ((result (omp-ade-mcp-http-server-start
+                       omp-ade-mcp-server-port)))
+          (setq omp-ade-mcp-server--server (car result)
+                omp-ade-mcp-server--port (cdr result))
+          omp-ade-mcp-server--port))
     (error
-     (omp-ide-debug "Failed to start MCP server: %s"
+     (omp-ade-debug "Failed to start MCP server: %s"
                     (error-message-string err))
      (message "Warning: Failed to start MCP server: %s"
               (error-message-string err))
      nil)))
 
-(defun omp-ide-mcp-server--stop-server ()
+(defun omp-ade-mcp-server--stop-server ()
   "Stop the MCP HTTP server."
-  (when omp-ide-mcp-server--server
+  (when omp-ade-mcp-server--server
     (condition-case err
         (progn
-          (omp-ide-mcp-http-server-stop omp-ide-mcp-server--server)
-          (setq omp-ide-mcp-server--server nil
-                omp-ide-mcp-server--port nil)
+          (omp-ade-mcp-http-server-stop omp-ade-mcp-server--server)
+          (setq omp-ade-mcp-server--server nil
+                omp-ade-mcp-server--port nil)
           ;; Clear all registered sessions
-          (clrhash omp-ide-mcp-server--sessions)
-          (omp-ide-debug "MCP server stopped"))
+          (clrhash omp-ade-mcp-server--sessions)
+          (omp-ade-debug "MCP server stopped"))
       (error
-       (omp-ide-debug "Error stopping MCP server: %s"
+       (omp-ade-debug "Error stopping MCP server: %s"
                       (error-message-string err))))))
 
-(provide 'omp-ide-mcp-server)
-;;; omp-ide-mcp-server.el ends here
+(provide 'omp-ade-mcp-server)
+;;; omp-ade-mcp-server.el ends here

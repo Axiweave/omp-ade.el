@@ -27,14 +27,14 @@ So the choice is a built-in view, or about 40 lines of new code.
 
 * Options
 
-The manager already owns the seam. =omp-ide-manager-status-buffer-function=
-takes a directory and returns a buffer (=omp-ide-manager.el:156=).
+The manager already owns the seam. =omp-ade-manager-status-buffer-function=
+takes a directory and returns a buffer (=omp-ade-manager.el:156=).
 Every option below is a provider for that hook.
 
 ** Built-in, no package change
 
 #+begin_src emacs-lisp
-(setq omp-ide-manager-status-buffer-function
+(setq omp-ade-manager-status-buffer-function
       (lambda (dir) (save-window-excursion (vc-dir dir) (current-buffer))))
 #+end_src
 
@@ -145,8 +145,8 @@ total measures worktree churn, not the work of one agent.
 
 Adding a provider to the package touches these places:
 
-1. =omp-ide-manager.el:162=: one more =function-item= in the =:type=.
-2. =omp-ide-remote-project.el:849,855,859,864,1411=: the reuse and
+1. =omp-ade-manager.el:162=: one more =function-item= in the =:type=.
+2. =omp-ade-remote-project.el:849,855,859,864,1411=: the reuse and
    cleanup code recognizes only =magit-status-mode= and =dired-mode=. A new
    mode stays =uncertain-custom= and is never closed automatically until it
    is listed there.
