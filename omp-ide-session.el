@@ -103,12 +103,12 @@ return the string to insert."
 
 (defcustom omp-ide-session-buffer-predicate-functions
   '(omp-ide-session--default-reader)
-  "Predicate functions used to recognize Claude Code session buffers."
+  "Predicate functions used to recognize Session buffers."
   :type '(repeat function)
   :group 'omp-ide-session)
 
 (defvar omp-ide-session-setup-hook nil
-  "Hook run after a Claude Code session buffer has been configured.")
+  "Hook run after a Session buffer has been configured.")
 
 (defvar omp-ide-session-mode-map
   (let ((map (make-sparse-keymap)))
@@ -130,12 +130,12 @@ return the string to insert."
 
 
 (defun omp-ide-session--default-reader (buffer)
-  "Return non-nil when BUFFER has the standard Claude Code session name."
+  "Return non-nil when BUFFER has the standard Session name."
   (when-let* ((name (if (stringp buffer) buffer (buffer-name buffer))))
-    (string-prefix-p "*claude-code[" name)))
+    (string-prefix-p "*omp[" name)))
 
 (defun omp-ide-session-buffer-p (buffer)
-  "Return non-nil when BUFFER belongs to a Claude Code session."
+  "Return non-nil when BUFFER belongs to a Session."
   (cl-some (lambda (reader)
              (when (functionp reader)
                (funcall reader buffer)))
@@ -203,7 +203,7 @@ return the string to insert."
 
 
 (defun omp-ide-session--configure-ghostel-buffer ()
-  "Configure ghostel for Claude Code session buffers."
+  "Configure ghostel for Session buffers."
   (omp-ide-session--ensure-ghostel-buffer)
   (setq-local cursor-in-non-selected-windows nil)
   (setq-local blink-cursor-mode nil)
@@ -225,7 +225,7 @@ return the string to insert."
       (run-hooks 'omp-ide-session-setup-hook))))
 
 (define-minor-mode omp-ide-session-mode
-  "Minor mode for Claude Code session buffers."
+  "Minor mode for Session buffers."
   :lighter " CC-Session"
   :keymap omp-ide-session-mode-map
   (when (and omp-ide-session-mode
@@ -262,7 +262,7 @@ return the string to insert."
   "Signal an error unless this is a Ghostel Session buffer."
   (omp-ide-session--ensure-ghostel-buffer)
   (unless (omp-ide-session-buffer-p (current-buffer))
-    (user-error "This command only applies to Claude Code session buffers")))
+    (user-error "This command only applies to Session buffers")))
 
 (defun omp-ide-session--read-command ()
   "Read a command string for the current session buffer."
@@ -296,7 +296,7 @@ KIND is \"prompt\" (set the leading slash command), \"keyword\"
    (concat "\e_pi:" kind ";" value "\e\\")))
 
 (defun omp-ide-session-insert-command (&optional command in-place)
-  "Insert COMMAND into the current Claude Code session buffer.
+  "Insert COMMAND into the current Session buffer.
 
 When COMMAND is nil, use
 `omp-ide-session-command-reader-function'.  For Oh My Pi, a
@@ -324,7 +324,7 @@ cursor already follows whitespace, and always adds a trailing space."
         (omp-ide-session-send-string text t))))))
 
 (defun omp-ide-session-insert-file-reference (&optional reference)
-  "Insert REFERENCE into the current Claude Code session buffer.
+  "Insert REFERENCE into the current Session buffer.
 
 When REFERENCE is nil, use
 `omp-ide-session-file-reference-reader-function'."

@@ -483,8 +483,8 @@ It removed the advice with `unwind-protect`.
 
 | Existing buffer | Virtual callbacks per redraw | Image payload bytes per redraw |
 | --- | ---: | ---: |
-| `*claude-code[omp-ide.el]*` | 12 | 19,090,013 |
-| `*claude-code[omp-ide.el]*<2>` | 0 | 0 |
+| `*omp[omp-ide.el]*` | 12 | 19,090,013 |
+| `*omp[omp-ide.el]*<2>` | 0 | 0 |
 
 Three further consecutive redraws of the first buffer each copied exactly
 19,090,013 image bytes. The string-character allocation counter increased by

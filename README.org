@@ -1,8 +1,8 @@
 #+TITLE: OMP IDE for Emacs
 #+AUTHOR: Yoav Orot
 #+EMAIL: orot.yoav@gmail.com
-#+DESCRIPTION: Claude Code integration for Emacs
-#+KEYWORDS: emacs, claude, ai, code-assistant
+#+DESCRIPTION: Oh My Pi and coding agent sessions for Emacs
+#+KEYWORDS: emacs, omp, oh-my-pi, claude, ai, code-assistant
 #+OPTIONS: toc:t num:nil
 
 [[https://github.com/axiweave/omp-ide.el/actions/workflows/test.yml][file:https://github.com/axiweave/omp-ide.el/workflows/CI/badge.svg]]
@@ -15,14 +15,14 @@
 
 * Overview
 
-OMP IDE for Emacs provides project-aware terminal sessions for Claude Code, Codex, OpenCode, Pi, and Oh My Pi, with shared session management, terminal integration, and window workflows. Claude Code additionally has native integration through the Model Context Protocol (MCP), creating a bidirectional bridge between Claude and Emacs that can leverage Emacs features—from LSP and project management to custom Elisp functions.
+OMP IDE for Emacs provides project-aware terminal sessions for Oh My Pi, Claude Code, Codex, OpenCode, and Pi, with shared session management, terminal integration, and window workflows. Claude Code additionally has native integration through the Model Context Protocol (MCP), creating a bidirectional bridge between Claude and Emacs that can leverage Emacs features—from LSP and project management to custom Elisp functions.
 
 =omp-ide.el= is a fork of [[https://github.com/manzaltu/claude-code-ide.el][manzaltu/claude-code-ide.el]] and has substantially diverged with a session sidebar/manager, persistent layouts, activity tracking, expanded transient workflows, and Ghostel-only terminal support.
 
 ** What This Fork Adds
 
 - [[*OI Manager][OI Manager]] global and repo-local sidebars, quick slots, and persistent per-session layouts
-- CLI-aware start, continue, and resume workflows for Claude Code, Codex, OpenCode, Pi, and Oh My Pi; see [[*Basic Commands][Basic Commands]]
+- CLI-aware start, continue, and resume workflows for Oh My Pi, Claude Code, Codex, OpenCode, and Pi; see [[*Basic Commands][Basic Commands]]
 - Session state indicators in the [[*OI Manager][OI Manager]]: Oh My Pi reports idle, working, needs-input, done, and failed over MCP, or through its terminal title for a remote Session; other agents use output-driven idle and working detection
 - Ghostel-only terminal integration, with =vterm= and =eat= support removed; see [[*Terminal Backend Configuration][Terminal Backend Configuration]]
 - Expanded transient navigation and file-reference workflows; see [[*Basic Commands][Basic Commands]] and [[*Session Customization][Session Customization]]
@@ -32,8 +32,8 @@ OMP IDE for Emacs provides project-aware terminal sessions for Claude Code, Code
 
 - Automatic project detection and session management
 - Terminal integration with full color support using =ghostel=
-- Image-aware =s-v= / =H-v= paste for local Claude Code, Codex, and Oh My Pi, plus the verified remote OMP route
-- CLI-specific start, continue, and resume commands for Claude Code, Codex, OpenCode, Pi, and Oh My Pi
+- Image-aware =s-v= / =H-v= paste for local Oh My Pi, Claude Code, and Codex, plus the verified remote OMP route
+- CLI-specific start, continue, and resume commands for Oh My Pi, Claude Code, Codex, OpenCode, and Pi
 - Claude Code MCP protocol implementation for IDE integration
 - Tool support for file operations, editor state, and workspace info
 - Extensible MCP tools server for accessing Emacs commands (xrefs, tree-sitter, project info, e.g.)
@@ -89,7 +89,7 @@ This deep integration means Claude Code understands your project context and can
 ** Prerequisites
 
 - Emacs 28.1 or higher
-- A supported coding-agent CLI installed and available in PATH: Claude Code (=claude=, the default), Codex (=codex=), OpenCode (=opencode=), Pi (=pi=), or Oh My Pi (=omp=)
+- A supported coding-agent CLI installed and available in PATH: Oh My Pi (=omp=, the Agent this package is checked against), Claude Code (=claude=, the default value of =omp-ide-cli-path=), Codex (=codex=), OpenCode (=opencode=), or Pi (=pi=)
 - =ghostel= package (for terminal support)
 
 ** Installing Claude Code CLI
@@ -147,32 +147,32 @@ The easiest way to interact with OMP IDE is through the transient menu interface
 
 With a =C-u= prefix, launch suffixes =s/S=, =d/D=, =c/C=, and =r/R= prompt for =claude=, =codex=, =opencode=, =pi=, or =omp= for that new session only. Uppercase suffixes still explicitly bypass permissions.
 
-| Command                                 | Description                                       |
-|-----------------------------------------+---------------------------------------------------|
-| =M-x omp-ide-menu=                | Open transient menu with all Claude Code commands |
-| =M-x omp-ide-emacs-tools-setup=   | Set up built-in MCP tools (e.g. xref, project)    |
-| =M-x omp-ide=                     | Start Claude Code for the current project         |
-| =M-x omp-ide-send-prompt=         | Send prompt to Claude from minibuffer input       |
-| =M-x omp-ide-continue=            | Continue most recent conversation in directory    |
-| =M-x omp-ide-resume=              | Resume Claude Code with previous conversation     |
-| =M-x omp-ide-stop=                | Stop Claude Code for the current project          |
-| =M-x omp-ide-switch-to-buffer=    | Switch to project's Claude buffer                 |
-| =M-x omp-ide-list-sessions=       | List all active Claude Code sessions and switch   |
-| =M-x omp-ide-manager-toggle-sidebar= | Toggle the default OI Manager sidebar           |
-| =M-x omp-ide-manager-toggle-global-sidebar= | Toggle the global OI Manager sidebar    |
-| =M-x omp-ide-manager-toggle-repo-sidebar= | Toggle the repo-local OI Manager sidebar  |
-| =M-x omp-ide-manager-focus=       | Focus the default OI Manager sidebar             |
-| =M-x omp-ide-manager-focus-global= | Focus the global OI Manager sidebar             |
-| =M-x omp-ide-manager-focus-repo=  | Focus the repo-local OI Manager sidebar          |
-| =M-x omp-ide-manager-refresh=     | Refresh the OI Manager live session list          |
-| =M-x omp-ide-check-status=        | Check if Claude Code CLI is installed and working |
-| =M-x omp-ide-insert-at-mentioned= | Send selected text to Claude prompt               |
-| =M-x omp-ide-send-escape=         | Send escape key to Claude terminal                |
-| =M-x omp-ide-insert-newline=      | Insert newline (LF for omp, \ + Enter otherwise) |
-| =M-x omp-ide-toggle=              | Toggle visibility of Claude Code window           |
-| =M-x omp-ide-toggle-recent=       | Toggle most recent Claude window globally         |
-| =M-x omp-ide-show-debug=          | Show the debug buffer with WebSocket messages     |
-| =M-x omp-ide-clear-debug=         | Clear the debug buffer                            |
+| Command                                     | Description                                      |
+|---------------------------------------------+--------------------------------------------------|
+| =M-x omp-ide-menu=                          | Open transient menu with all OMP IDE commands    |
+| =M-x omp-ide-emacs-tools-setup=             | Set up built-in MCP tools (e.g. xref, project)   |
+| =M-x omp-ide=                               | Start a Session for the current project          |
+| =M-x omp-ide-send-prompt=                   | Send prompt to Claude from minibuffer input      |
+| =M-x omp-ide-continue=                      | Continue most recent conversation in directory   |
+| =M-x omp-ide-resume=                        | Resume a Session with previous conversation      |
+| =M-x omp-ide-stop=                          | Stop the Session of the current project          |
+| =M-x omp-ide-switch-to-buffer=              | Switch to project's Claude buffer                |
+| =M-x omp-ide-list-sessions=                 | List all active Sessions and switch              |
+| =M-x omp-ide-manager-toggle-sidebar=        | Toggle the default OI Manager sidebar            |
+| =M-x omp-ide-manager-toggle-global-sidebar= | Toggle the global OI Manager sidebar             |
+| =M-x omp-ide-manager-toggle-repo-sidebar=   | Toggle the repo-local OI Manager sidebar         |
+| =M-x omp-ide-manager-focus=                 | Focus the default OI Manager sidebar             |
+| =M-x omp-ide-manager-focus-global=          | Focus the global OI Manager sidebar              |
+| =M-x omp-ide-manager-focus-repo=            | Focus the repo-local OI Manager sidebar          |
+| =M-x omp-ide-manager-refresh=               | Refresh the OI Manager live session list         |
+| =M-x omp-ide-check-status=                  | Check if the Agent CLI is installed and working  |
+| =M-x omp-ide-insert-at-mentioned=           | Send selected text to Claude prompt              |
+| =M-x omp-ide-send-escape=                   | Send escape key to Claude terminal               |
+| =M-x omp-ide-insert-newline=                | Insert newline (LF for omp, \ + Enter otherwise) |
+| =M-x omp-ide-toggle=                        | Toggle visibility of Session window              |
+| =M-x omp-ide-toggle-recent=                 | Toggle most recent Claude window globally        |
+| =M-x omp-ide-show-debug=                    | Show the debug buffer with WebSocket messages    |
+| =M-x omp-ide-clear-debug=                   | Clear the debug buffer                           |
 
 *** Current-File References
 
@@ -199,9 +199,9 @@ A prefix argument, and =h=, keep the =read-file-name= prompt.
 
 ** Multi-Project Support
 
-OMP IDE automatically detects your project using Emacs' built-in =project.el=. Each project gets its own Claude Code instance with a unique buffer name like =*claude-code[project-name]*=.
+OMP IDE automatically detects your project using Emacs' built-in =project.el=. Each project gets its own Session with a unique buffer name like =*omp[project-name]*=.
 
-You can run multiple Claude Code instances simultaneously for different projects. Use =omp-ide-list-sessions= to see all active sessions and switch between them.
+You can run multiple Sessions simultaneously for different projects. Use =omp-ide-list-sessions= to see all active sessions and switch between them.
 
 ** Window Management
 
@@ -914,7 +914,7 @@ The package owns session buffer setup and idle monitoring. Your configuration ca
 (add-hook 'omp-ide-session-idle-hook
           (lambda (buffer)
             (when (buffer-live-p buffer)
-              (message "Claude Code session idle: %s" (buffer-name buffer)))))
+              (message "Session idle: %s" (buffer-name buffer)))))
 
 ;; Optional: suppress idle notifications for selected session buffers
 (setq omp-ide-session-idle-suppressed-predicate
@@ -932,7 +932,7 @@ The package owns session buffer setup and idle monitoring. Your configuration ca
 
 *** Side Window Configuration
 
-Claude Code buffers open in a side window by default. You can customize the placement:
+Session buffers open in a side window by default. You can customize the placement:
 
 #+begin_src emacs-lisp
 ;; Open Claude on the left side
@@ -1016,7 +1016,7 @@ OMP IDE adds custom keybindings to the terminal for easier interaction:
 | =C-<escape>= | =omp-ide-send-escape=    | Send escape key to cancel operations |
 | =s-v= / =H-v= | =omp-ide-session-paste-clipboard= | Paste text, local CLI images, or images through the verified remote OMP route |
 
-These keybindings are automatically set up for the Ghostel backend and only apply within Claude Code terminal buffers.
+These keybindings are automatically set up for the Ghostel backend and only apply within Session terminal buffers.
 
 Local Claude Code, Codex, and OMP keep their direct =C-v= clipboard path.
 Remote OMP uses the existing terminal connection with matching Ghostel 0.54.0 native support, the verified OMP receiver, and lossless zmx input backpressure.
@@ -1058,7 +1058,7 @@ OMP IDE supports both Flycheck and Flymake for code diagnostics. By default, it 
 
 *** Custom Buffer Naming
 
-You can customize how Claude Code buffers are named:
+You can customize how Session buffers are named:
 
 #+begin_src emacs-lisp
 (setq omp-ide-buffer-name-function
@@ -1070,7 +1070,7 @@ You can customize how Claude Code buffers are named:
 
 *** Custom CLI Flags
 
-You can pass additional flags to the Claude Code CLI:
+You can pass additional flags to the Agent CLI:
 
 #+begin_src emacs-lisp
 ;; Use a specific model
@@ -1079,7 +1079,7 @@ You can pass additional flags to the Claude Code CLI:
 ;; Pass multiple flags
 (setq omp-ide-cli-extra-flags "--model opus --no-cache")
 
-;; Flags are added to all Claude Code sessions
+;; Flags are added to all Sessions
 #+end_src
 
 Note: These flags are appended to the Claude command after any built-in flags like =-d= (debug) or =-r= (resume).
@@ -1129,9 +1129,9 @@ The debug buffer shows:
 - Error messages and diagnostics
 - General debug information with session context
 
-** Multiple Claude Code Instances on One Project
+** Multiple Sessions on One Project
 
-Using git worktrees is the recommended way for running multiple Claude Code instances on different branches of the same project. This allows you to develop features or fix bugs in parallel:
+Using git worktrees is the recommended way for running multiple Sessions on different branches of the same project. This allows you to develop features or fix bugs in parallel:
 
 #+begin_src bash
 # Create a new worktree for a feature branch
@@ -1139,16 +1139,16 @@ git worktree add ../myproject-worktree feature-branch
 #+end_src
 
 #+begin_src elisp
-;; Start Claude Code in the main project
+;; Start a Session in the main project
 find-file /path/to/myproject
 M-x omp-ide
 
-;; Start another Claude Code instance in the worktree
+;; Start another Session in the worktree
 find-file /path/to/myproject-worktree
 M-x omp-ide
 #+end_src
 
-Each worktree is treated as a separate project by =project.el=, allowing you to have independent Claude Code sessions with their own buffers (e.g., =*claude-code[myproject]*= and =*claude-code[myproject-worktree]*=).
+Each worktree is treated as a separate project by =project.el=, allowing you to have independent Sessions with their own buffers (e.g., =*omp[myproject]*= and =*omp[myproject-worktree]*=).
 
 ** Emacs MCP Tools
 

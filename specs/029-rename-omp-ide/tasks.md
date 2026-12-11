@@ -211,3 +211,14 @@ Task: T022-T025 in ~/.spacemacs.d-30
 - Not exercised live in T040: attach after disconnect, spawn, fork, `M-x omp-ide-master`, a remote host, the external editor handoff, and the `oi-state` label of a working Session.
 - Left: the Session buffer name still starts with `*claude-code[`. The saved layouts lost the buffers of the old package directory, because the old Emacs wrote the layout file again when it stopped.
 - T042 is for the user: end the work Session, then remove the two links under `~/.omp/agent/` that T034 names.
+
+## Phase 8: Convergence
+
+- [X] T044 Complete the second name pass in the package, which is half applied and not committed (10 files): Session buffers are `*omp[…]*`, manager buffers are `*omp-manager…*`, and each message, prompt, menu title, docstring, and test that means a Session of any Agent says "Session" or "OMP IDE" in place of "Claude Code" (69 source lines and 28 test lines still say "Claude Code"). Keep text that means the Claude Code Agent itself. Then run the gate and get the T002 result line per FR-002, FR-004, FR-005 (partial)
+- [X] T045 Change the 6 lines in 3 files of the parent configuration that match the old Session buffer name `*claude-code`, and check the other parent files that say "Claude Code" (13 files), so that the configuration agrees with T044 per FR-011 (contradicts)
+- [ ] T046 Do the live checks that T040 did not do, in the fresh Emacs: attach after a disconnect, spawn, fork, `M-x omp-ide-master`, one remote host, the external editor handoff, and the `oi-state` label of a working Session per SC-005, US3 (missing)
+- [X] T047 Revise `README.org` so that Oh My Pi is the main Agent in the title, the introduction, and the examples, and Claude Code is one supported Agent (41 lines still say "Claude Code"). Keep the origin citation and its links. Revise the header line and the commentary of `omp-ide.el` the same way per FR-006, FR-015, FR-017, user direction of 2026-12-12 (partial)
+- [X] T048 Set the GitHub description of `Axiweave/omp-ide.el`, which still says "Feature-rich Claude Code IDE integration for Emacs with multi-session management", and add the topics `omp` and `oh-my-pi` per FR-008, user direction of 2026-12-12 (partial)
+- [X] T049 Find the source of the 8 unbound `claude-code-ide` symbols that a fresh Emacs interns (for example `claude-code-ide-master`, `claude-code-ide-cli-path`), and remove it if it is saved state or configuration per SC-002, FR-012 (partial)
+- [X] T050 Commit T044, T045, and T047 (package first, then the parent with a pointer bump), then start Emacs again and check that the manager and each personal command find Sessions by the new buffer names per FR-005, SC-005 (missing)
+- [ ] T051 Complete T042: after T046, the user ends the Session `cci-omp-claude-code-ide-el-BA0Gn3`, then the two links under `~/.omp/agent/` go, and `/tmp/omp-names.pl` goes per FR-019 (partial)

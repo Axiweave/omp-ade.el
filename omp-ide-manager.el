@@ -572,11 +572,11 @@ the manager sidebar is created.")
 (defvar omp-ide-manager--legacy-adopted-p nil
   "Non-nil when the current item rebuild adopted directory-keyed state.")
 
-(defconst omp-ide-manager--buffer-name "*claude-code-manager*"
+(defconst omp-ide-manager--buffer-name "*omp-manager*"
   "Manager sidebar buffer name.")
 
 (defconst omp-ide-manager--buffer-name-regexp
-  "^\\*claude-code-manager\\(?:[:].*\\)?\\*$"
+  "^\\*omp-manager\\(?:[:].*\\)?\\*$"
   "Regexp matching global and scoped manager buffer names.")
 
 (defun omp-ide-manager--scope-key (scope)
@@ -595,7 +595,7 @@ the manager sidebar is created.")
                   (repo-name (file-name-nondirectory
                               (directory-file-name git-root)))
                   (root-hash (substring (md5 git-root) 0 8)))
-             (format "*claude-code-manager:%s@%s*" repo-name root-hash)))
+             (format "*omp-manager:%s@%s*" repo-name root-hash)))
     (_ (error "Unknown manager scope: %S" scope))))
 
 (defun omp-ide-manager--scope-state-entry (scope)
@@ -2017,7 +2017,7 @@ Return non-nil when any key was cleared."
         display-name))))
 
 (defun omp-ide-manager--live-sessions ()
-  "Return live Claude Code session records in stable fallback order."
+  "Return live Session records in stable fallback order."
   (let (sessions)
     (maphash
      (lambda (session-id _)
@@ -2035,7 +2035,7 @@ Return non-nil when any key was cleared."
                 (string< left-directory right-directory)))))))
 
 (defun omp-ide-manager--live-session-keys ()
-  "Return IDs for live Claude Code sessions."
+  "Return IDs for live Sessions."
   (mapcar #'omp-ide-session-id
           (omp-ide-manager--live-sessions)))
 
@@ -3239,7 +3239,7 @@ A remote heading spans a host line and a project line but starts one block."
       (user-error "No Sessions in the selected manager scope"))
     (let* ((window (omp-ide-manager--content-window))
            (return-buffer (window-buffer window))
-           (editor (generate-new-buffer "*claude-code-manager-pin-order*")))
+           (editor (generate-new-buffer "*omp-manager-pin-order*")))
       (with-current-buffer editor
         (omp-ide-manager-pin-order-mode)
         (setq-local omp-ide-manager--pin-order-scope scope

@@ -335,7 +335,7 @@ Ensures a clean state before each test that involves process management."
   (declare (indent 0) (debug t))
   `(let ((omp-ide--sessions (make-hash-table :test 'equal))
          (omp-ide-manager--buffer-name
-          (generate-new-buffer-name "*claude-code-manager:grouped-test*"))
+          (generate-new-buffer-name "*omp-manager:grouped-test*"))
          (omp-ide-manager--items nil)
          (omp-ide-manager--scope-state (make-hash-table :test 'equal))
          (omp-ide-manager--remote-metadata-operations (make-hash-table :test 'equal))
@@ -1484,19 +1484,19 @@ mode re-inserts the remote project line's indentation without properties."
   "Test default buffer name generation for various path formats."
   ;; Normal path
   (should (equal (omp-ide--default-buffer-name "/home/user/project")
-                 "*claude-code[project]*"))
+                 "*omp[project]*"))
   ;; Path with trailing slash
   (should (equal (omp-ide--default-buffer-name "/home/user/my-app/")
-                 "*claude-code[my-app]*"))
+                 "*omp[my-app]*"))
   ;; Root directory
   (should (equal (omp-ide--default-buffer-name "/")
-                 "*claude-code[]*"))
+                 "*omp[]*"))
   ;; Path with spaces
   (should (equal (omp-ide--default-buffer-name "/home/user/my project/")
-                 "*claude-code[my project]*"))
+                 "*omp[my project]*"))
   ;; Path with special characters
   (should (equal (omp-ide--default-buffer-name "/home/user/my-project@v1.0/")
-                 "*claude-code[my-project@v1.0]*")))
+                 "*omp[my-project@v1.0]*")))
 
 (ert-deftest omp-ide-test-manager-module-loads ()
   "Test manager module loads with the main package."
@@ -1517,7 +1517,7 @@ mode re-inserts the remote project line's indentation without properties."
 
 (ert-deftest omp-ide-test-manager-global-buffer-name-remains-unchanged ()
   (should (equal (omp-ide-manager--buffer-name-for-scope '(:type global))
-                 "*claude-code-manager*")))
+                 "*omp-manager*")))
 
 (ert-deftest omp-ide-test-manager-current-scope-uses-git-root ()
   (cl-letf (((symbol-function 'omp-ide-manager--current-git-root)
@@ -1623,7 +1623,7 @@ mode re-inserts the remote project line's indentation without properties."
 (ert-deftest omp-ide-test-manager-repo-buffer-name-uses-git-root ()
   (let ((name (omp-ide-manager--buffer-name-for-scope
                '(:type repo :git-root "/tmp/my-repo/"))))
-    (should (string-prefix-p "*claude-code-manager:my-repo@" name))
+    (should (string-prefix-p "*omp-manager:my-repo@" name))
     (should (string-suffix-p "*" name))))
 
 (ert-deftest omp-ide-test-manager-repo-buffer-name-is-unique-per-git-root ()
@@ -1632,8 +1632,8 @@ mode re-inserts the remote project line's indentation without properties."
         (right (omp-ide-manager--buffer-name-for-scope
                 '(:type repo :git-root "/tmp/work/app/"))))
     (should-not (equal left right))
-    (should (string-prefix-p "*claude-code-manager:app@" left))
-    (should (string-prefix-p "*claude-code-manager:app@" right))))
+    (should (string-prefix-p "*omp-manager:app@" left))
+    (should (string-prefix-p "*omp-manager:app@" right))))
 
 (ert-deftest omp-ide-test-manager-resolve-repo-scope-errors-outside-git ()
   (cl-letf (((symbol-function 'omp-ide-manager--current-git-root)
@@ -2779,7 +2779,7 @@ A `working' or `needs-input' state is left alone by the same clear."
   "Test manager rows show the CLI-reported agent state over output markers."
   (omp-ide-tests--reset-manager-state)
   (let* ((directory "/tmp/agent-state/project/")
-         (session-buffer (generate-new-buffer "*claude-code[project]*"))
+         (session-buffer (generate-new-buffer "*omp[project]*"))
          (process (make-pipe-process :name "cc-agent-state" :buffer session-buffer))
          (omp-ide--sessions (make-hash-table :test 'equal)))
     (unwind-protect
@@ -4004,8 +4004,8 @@ A `working' or `needs-input' state is left alone by the same clear."
   (omp-ide-tests--reset-manager-state)
   (let* ((directory-a "/tmp/team-a/project/")
          (directory-b "/tmp/team-b/project/")
-         (idle-buffer (generate-new-buffer "*claude-code[project]<team-a>*"))
-         (active-buffer (generate-new-buffer "*claude-code[project]*"))
+         (idle-buffer (generate-new-buffer "*omp[project]<team-a>*"))
+         (active-buffer (generate-new-buffer "*omp[project]*"))
          (process-a (make-pipe-process :name "cc-collision-idle" :buffer idle-buffer))
          (omp-ide--sessions (make-hash-table :test 'equal)))
     (unwind-protect
@@ -4057,7 +4057,7 @@ A `working' or `needs-input' state is left alone by the same clear."
     (unwind-protect
         (save-window-excursion
           (with-current-buffer session-buffer
-            (rename-buffer "*claude-code[idle-transition]*" t)
+            (rename-buffer "*omp[idle-transition]*" t)
             (setq-local omp-ide-session-idle-enabled t
                         omp-ide-session-idle-p nil))
           (setq omp-ide-manager--items
@@ -4108,7 +4108,7 @@ A `working' or `needs-input' state is left alone by the same clear."
                    (lambda (message &rest args)
                      (push (cons message args) alerts))))
           (with-current-buffer session-buffer
-            (rename-buffer "*claude-code[idle-policy]*" t)
+            (rename-buffer "*omp[idle-policy]*" t)
             (setq-local omp-ide-session-idle-enabled t
                         omp-ide-session-idle-p nil
                         omp-ide-session-idle-generation 17
@@ -4141,7 +4141,7 @@ A `working' or `needs-input' state is left alone by the same clear."
                 window-state-change-hook))
   (should (memq #'omp-ide-session-idle--handle-visibility-change
                 window-configuration-change-hook))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-focus-hook]*")))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-focus-hook]*")))
     (unwind-protect
         (save-window-excursion
           (delete-other-windows)
@@ -4169,7 +4169,7 @@ A `working' or `needs-input' state is left alone by the same clear."
     (unwind-protect
         (save-window-excursion
           (with-current-buffer session-buffer
-            (rename-buffer "*claude-code[non-idle-reset]*" t)
+            (rename-buffer "*omp[non-idle-reset]*" t)
             (setq-local omp-ide-session-idle-enabled t
                         omp-ide-session-idle-p nil))
           (setq omp-ide-manager--items
@@ -4217,7 +4217,7 @@ A `working' or `needs-input' state is left alone by the same clear."
     (unwind-protect
         (save-window-excursion
           (with-current-buffer session-buffer
-            (rename-buffer "*claude-code[idle-clear-state]*" t)
+            (rename-buffer "*omp[idle-clear-state]*" t)
             (setq-local omp-ide-session-idle-enabled t
                         omp-ide-session-idle-p t
                         omp-ide-session-idle-timer 'mock-idle-timer))
@@ -4261,7 +4261,7 @@ A `working' or `needs-input' state is left alone by the same clear."
     (unwind-protect
         (save-window-excursion
           (with-current-buffer session-buffer
-            (rename-buffer "*claude-code[non-idle-output]*" t)
+            (rename-buffer "*omp[non-idle-output]*" t)
             (setq-local major-mode 'ghostel-mode
                         omp-ide-session-idle-enabled t
                         omp-ide-session-idle-p nil
@@ -4309,7 +4309,7 @@ A `working' or `needs-input' state is left alone by the same clear."
     (unwind-protect
         (progn
           (with-current-buffer session-buffer
-            (rename-buffer "*claude-code[no-idle-vars]*" t))
+            (rename-buffer "*omp[no-idle-vars]*" t))
           (setq omp-ide-manager--items
                 (list (make-omp-ide-manager-item
                        :session-key "/tmp/project-a"
@@ -4347,7 +4347,7 @@ A `working' or `needs-input' state is left alone by the same clear."
     (unwind-protect
         (progn
           (with-current-buffer session-buffer
-            (rename-buffer "*claude-code[no-session-status-switch]*" t)
+            (rename-buffer "*omp[no-session-status-switch]*" t)
             (setq-local omp-ide-session-idle-enabled t
                         omp-ide-session-idle-p nil
                         omp-ide-session-working-p t))
@@ -5884,7 +5884,7 @@ jumps off the row the user chose."
 (ert-deftest omp-ide-test-manager-switch-acknowledges-target-done-state ()
   "Test an explicit manager switch folds and remembers the target's done state."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-manager-switch-idle]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-manager-switch-idle]*"))
         (omp-ide--sessions (make-hash-table :test 'equal)))
     (cl-letf (((symbol-function 'omp-ide-manager--session-managed-p)
                (lambda (_session-key) t))
@@ -5921,8 +5921,8 @@ jumps off the row the user chose."
 
 (ert-deftest omp-ide-test-manager-clears-all-idle-state ()
   "Test the manager clears idle state for distinct sessions in one directory."
-  (let ((buffer-a (generate-new-buffer "*claude-code[test-clear-all-idle-a]*"))
-        (buffer-b (generate-new-buffer "*claude-code[test-clear-all-idle-b]*"))
+  (let ((buffer-a (generate-new-buffer "*omp[test-clear-all-idle-a]*"))
+        (buffer-b (generate-new-buffer "*omp[test-clear-all-idle-b]*"))
         (caller-buffer (current-buffer)))
     (unwind-protect
         (progn
@@ -7536,8 +7536,8 @@ directory passed to the open entry."
 (ert-deftest omp-ide-test-manager-sidebar-navigation-keeps-focus-on-manager ()
   "Test sidebar n/p switch sessions without leaving the manager window."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-a (get-buffer-create "*claude-code[test-nav-a]*"))
-        (session-b (get-buffer-create "*claude-code[test-nav-b]*"))
+  (let ((session-a (get-buffer-create "*omp[test-nav-a]*"))
+        (session-b (get-buffer-create "*omp[test-nav-b]*"))
         (content-buffer (get-buffer-create "*cc-nav-content*"))
         (omp-ide--sessions (make-hash-table :test 'equal))
         (process-a (make-pipe-process :name "oi-manager-nav-a" :buffer nil))
@@ -7618,7 +7618,7 @@ Local helpers add-session, session-key, session-buffer, and jump use NAME."
              (cl-labels
                  ((add-session (name state &optional enabled idle working directory)
                     (let* ((buffer (generate-new-buffer
-                                    (format "*claude-code[%s]*" name)))
+                                    (format "*omp[%s]*" name)))
                            (process (make-pipe-process :name name :buffer nil))
                            (session
                             (omp-ide-tests--put-session
@@ -7944,7 +7944,7 @@ Local helpers add-session, session-key, session-buffer, and jump use NAME."
     (add-session "06-new" 'needs-input)
     (jump "06-new")
     (jump "02-working")
-    (should-not (get-buffer "*claude-code[05-bufferless]*"))
+    (should-not (get-buffer "*omp[05-bufferless]*"))
     (jump "03-promoted")))
 
 (ert-deftest omp-ide-test-manager-priority-next-isolates-scopes ()
@@ -8632,8 +8632,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-avy-switch-selects-only-current-window ()
   "Avy selects only session rows in the selected manager window."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-a (generate-new-buffer "*claude-code[test-avy-a]*"))
-        (session-b (generate-new-buffer "*claude-code[test-avy-b]*"))
+  (let ((session-a (generate-new-buffer "*omp[test-avy-a]*"))
+        (session-b (generate-new-buffer "*omp[test-avy-b]*"))
         (status-buffer (generate-new-buffer "*cc-avy-status*"))
         (omp-ide--sessions (make-hash-table :test 'equal))
         (process-a (make-pipe-process :name "cc-avy-a" :buffer nil))
@@ -8698,8 +8698,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-avy-switch-cancel-keeps-session ()
   "ESC and C-g preserve the active session, manager point, and focus."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-a (generate-new-buffer "*claude-code[test-avy-cancel-a]*"))
-        (session-b (generate-new-buffer "*claude-code[test-avy-cancel-b]*"))
+  (let ((session-a (generate-new-buffer "*omp[test-avy-cancel-a]*"))
+        (session-b (generate-new-buffer "*omp[test-avy-cancel-b]*"))
         (status-buffer (generate-new-buffer "*cc-avy-cancel-status*"))
         (omp-ide--sessions (make-hash-table :test 'equal))
         (process-a (make-pipe-process :name "cc-avy-cancel-a" :buffer nil))
@@ -8781,8 +8781,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-sidebar-navigation-resets-point-to-row-start ()
   "Test sidebar n/p leave point at column zero of the selected row."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-a (get-buffer-create "*claude-code[test-nav-col-a]*"))
-        (session-b (get-buffer-create "*claude-code[test-nav-col-b]*"))
+  (let ((session-a (get-buffer-create "*omp[test-nav-col-a]*"))
+        (session-b (get-buffer-create "*omp[test-nav-col-b]*"))
         (content-buffer (get-buffer-create "*cc-nav-col-content*"))
         (omp-ide--sessions (make-hash-table :test 'equal))
         (process-a (make-pipe-process :name "oi-manager-nav-col-a" :buffer nil))
@@ -9110,8 +9110,8 @@ switch keeps the filter, and no process starts."
   (let* ((repo-scope '(:type repo :git-root "/tmp/repo/"))
          (content-buffer (get-buffer-create "*cc-slot-highlight-content*"))
          (repo-buffer (omp-ide-manager--get-buffer repo-scope))
-         (session-a (get-buffer-create "*claude-code[test-slot-highlight-a]*"))
-         (session-b (get-buffer-create "*claude-code[test-slot-highlight-b]*"))
+         (session-a (get-buffer-create "*omp[test-slot-highlight-a]*"))
+         (session-b (get-buffer-create "*omp[test-slot-highlight-b]*"))
          (omp-ide--sessions (make-hash-table :test 'equal))
          (process-a (make-pipe-process :name "oi-manager-slot-highlight-a"
                                        :buffer session-a))
@@ -9177,7 +9177,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-space-switch-keeps-focus-on-manager ()
   "Test sidebar SPC switches sessions without leaving the manager window."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-space-session]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-space-session]*"))
         (content-buffer (get-buffer-create "*cc-space-content*"))
         (omp-ide--sessions (make-hash-table :test 'equal))
         (process-a (make-pipe-process :name "oi-manager-space-switch" :buffer nil))
@@ -9222,8 +9222,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-saves-layout-before-switch ()
   "Test switching captures the current session layout first."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-a (get-buffer-create "*claude-code[test-saves-layout-a]*"))
-        (session-b (get-buffer-create "*claude-code[test-saves-layout-b]*"))
+  (let ((session-a (get-buffer-create "*omp[test-saves-layout-a]*"))
+        (session-b (get-buffer-create "*omp[test-saves-layout-b]*"))
         (extra (get-buffer-create "*cc-extra*")))
     (unwind-protect
         (progn
@@ -9252,8 +9252,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-switch-persists-captured-layout ()
   "Test switching saves the captured layout snapshot to persist storage."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-a (get-buffer-create "*claude-code[test-persists-layout-a]*"))
-        (session-b (get-buffer-create "*claude-code[test-persists-layout-b]*"))
+  (let ((session-a (get-buffer-create "*omp[test-persists-layout-a]*"))
+        (session-b (get-buffer-create "*omp[test-persists-layout-b]*"))
         (status-buffer (get-buffer-create "*cc-status*"))
         (omp-ide-manager-persist-state t))
     (unwind-protect
@@ -9406,7 +9406,7 @@ switch keeps the filter, and no process starts."
   "Reset preserves custom content and gives Dired its own directory view."
   (omp-ide-tests--with-grouped-state
     (save-window-excursion
-      (let* ((agent (generate-new-buffer "*claude-code[preset]*"))
+      (let* ((agent (generate-new-buffer "*omp[preset]*"))
              (custom (generate-new-buffer "*preset-custom*"))
              (directory (make-temp-file "preset-directory-" t))
              (omp-ide-manager-status-buffer-function (lambda (_) custom))
@@ -9482,7 +9482,7 @@ switch keeps the filter, and no process starts."
   "Provider, split, and directory failures never replace the Agent."
   (omp-ide-tests--with-grouped-state
     (save-window-excursion
-      (let* ((agent (generate-new-buffer "*claude-code[preset-errors]*"))
+      (let* ((agent (generate-new-buffer "*omp[preset-errors]*"))
              (directory (make-temp-file "preset-errors-" t))
              (session (omp-ide-session-create
                        :id "preset" :directory directory :buffer agent
@@ -9541,8 +9541,8 @@ switch keeps the filter, and no process starts."
   (cl-progv '(features) (list (cons 'ghostel features))
     (omp-ide-tests--with-grouped-state
       (save-window-excursion
-        (let* ((agent-a (generate-new-buffer "*claude-code[shell-a]*"))
-               (agent-b (generate-new-buffer "*claude-code[shell-b]*"))
+        (let* ((agent-a (generate-new-buffer "*omp[shell-a]*"))
+               (agent-b (generate-new-buffer "*omp[shell-b]*"))
                (custom (generate-new-buffer "*shell-custom*"))
                (directory (make-temp-file "shell-ownership-" t))
                (changed-directory (expand-file-name "changed/" directory))
@@ -9685,7 +9685,7 @@ switch keeps the filter, and no process starts."
   (cl-progv '(features) (list (cons 'ghostel features))
     (omp-ide-tests--with-grouped-state
       (let ((directory (make-temp-file "shell-stale-" t))
-            (agent (generate-new-buffer "*claude-code[shell-stale]*"))
+            (agent (generate-new-buffer "*omp[shell-stale]*"))
             (ghostel-mode-hook nil)
             (invalidate t)
             created)
@@ -9725,8 +9725,8 @@ switch keeps the filter, and no process starts."
     (omp-ide-tests--with-grouped-state
       (save-window-excursion
         (let* ((directory (make-temp-file "shell-restore-" t))
-               (agent-a (generate-new-buffer "*claude-code[restore-a]*"))
-               (agent-b (generate-new-buffer "*claude-code[restore-b]*"))
+               (agent-a (generate-new-buffer "*omp[restore-a]*"))
+               (agent-b (generate-new-buffer "*omp[restore-b]*"))
                (custom (generate-new-buffer "*restore-custom*"))
                (ghostel-mode-hook nil)
                (omp-ide-manager-layout-preset 'shell-left)
@@ -9770,8 +9770,8 @@ switch keeps the filter, and no process starts."
     (omp-ide-tests--with-grouped-state
       (save-window-excursion
         (let* ((directory (make-temp-file "shell-missing-" t))
-               (agent-a (generate-new-buffer "*claude-code[missing-a]*"))
-               (agent-b (generate-new-buffer "*claude-code[missing-b]*"))
+               (agent-a (generate-new-buffer "*omp[missing-a]*"))
+               (agent-b (generate-new-buffer "*omp[missing-b]*"))
                (custom (generate-new-buffer "*missing-custom*"))
                (ghostel-mode-hook nil)
                (omp-ide-manager-layout-preset 'shell-left)
@@ -9838,7 +9838,7 @@ switch keeps the filter, and no process starts."
                   (magit-right delete t)))
     (omp-ide-tests--with-grouped-state
       (save-window-excursion
-        (let* ((agent (generate-new-buffer "*claude-code[provider-windows]*"))
+        (let* ((agent (generate-new-buffer "*omp[provider-windows]*"))
                (process (make-pipe-process :name "provider-windows" :buffer agent :noquery t))
                (view (generate-new-buffer "*provider-window-view*"))
                (omp-ide-manager-layout-preset (nth 0 case))
@@ -9875,8 +9875,8 @@ switch keeps the filter, and no process starts."
   "A non-shell restoration error replaces the previous Session's companion."
   (omp-ide-tests--with-grouped-state
     (save-window-excursion
-      (let* ((agent-a (generate-new-buffer "*claude-code[fallback-a]*"))
-             (agent-b (generate-new-buffer "*claude-code[fallback-b]*"))
+      (let* ((agent-a (generate-new-buffer "*omp[fallback-a]*"))
+             (agent-b (generate-new-buffer "*omp[fallback-b]*"))
              (view-a (generate-new-buffer "*fallback-view-a*"))
              (view-b (generate-new-buffer "*fallback-view-b*"))
              (omp-ide-manager-layout-preset 'magit-left)
@@ -9904,7 +9904,7 @@ switch keeps the filter, and no process starts."
   "An old native layout does not gain a shell from the new default."
   (omp-ide-tests--with-grouped-state
     (save-window-excursion
-      (let ((agent (generate-new-buffer "*claude-code[old-layout]*"))
+      (let ((agent (generate-new-buffer "*omp[old-layout]*"))
             (editor (generate-new-buffer "*old-layout-editor*"))
             (omp-ide-manager-layout-preset 'shell-left))
         (unwind-protect
@@ -9937,8 +9937,8 @@ switch keeps the filter, and no process starts."
     (omp-ide-tests--with-grouped-state
       (let* ((directory (make-temp-file "shell-release-" t))
              (ghostel-mode-hook nil)
-             (agent (omp-ide-tests--create-companion-pipe "*claude-code[ending]*"))
-             (next-agent (omp-ide-tests--create-companion-pipe "*claude-code[next]*"))
+             (agent (omp-ide-tests--create-companion-pipe "*omp[ending]*"))
+             (next-agent (omp-ide-tests--create-companion-pipe "*omp[next]*"))
              (session (omp-ide-session-create
                        :id "ending" :directory directory :buffer agent
                        :process (buffer-local-value 'ghostel--process agent) :cli-type 'omp))
@@ -9972,7 +9972,7 @@ switch keeps the filter, and no process starts."
   "Temporary disconnect retains a shell, while explicit removal releases it."
   (omp-ide-tests--with-grouped-state
     (let* ((ghostel-mode-hook nil)
-           (agent (omp-ide-tests--create-companion-pipe "*claude-code[remote-shell]*"))
+           (agent (omp-ide-tests--create-companion-pipe "*omp[remote-shell]*"))
            (shell (omp-ide-tests--create-companion-pipe "*remote-owned-shell*"))
            (session (omp-ide-session-create
                      :id "stable" :host "removed-host" :directory "/remote/project"
@@ -10052,7 +10052,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-switch-from-sidebar-builds-default-layout ()
   "Test switching from the manager sidebar can build the default layout."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-switch-from-sidebar]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-switch-from-sidebar]*"))
         (status-buffer (get-buffer-create "*cc-status*"))
         (omp-ide--sessions (make-hash-table :test 'equal))
         (process-a (make-pipe-process :name "oi-manager-sidebar-switch" :buffer nil)))
@@ -10078,7 +10078,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-reset-layout-at-point-builds-default-layout ()
   "Test resetting the selected session layout rebuilds the default layout."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-reset-layout-at-point]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-reset-layout-at-point]*"))
         (status-buffer (get-buffer-create "*cc-reset-status*"))
         (manager-buffer (omp-ide-manager--get-buffer))
         (content-buffer (get-buffer-create "*cc-reset-content*")))
@@ -10123,7 +10123,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-reset-layout-rebuilds-current-session-default-layout ()
   "Test reset layout does not re-save stale layout for the current session."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-reset-current-session]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-reset-current-session]*"))
         (status-buffer (get-buffer-create "*cc-reset-current-status*")))
     (unwind-protect
         (cl-letf (((symbol-function 'omp-ide--get-session-buffer)
@@ -10153,7 +10153,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-reset-layout-skips-treemacs-sync-when-hidden ()
   "Test reset layout does not open Treemacs when it is hidden."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-reset-hidden-session]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-reset-hidden-session]*"))
         (status-buffer (get-buffer-create "*cc-reset-hidden-status*"))
         synced)
     (unwind-protect
@@ -10262,7 +10262,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-switch-restores-last-selected-window ()
   "Test restore selects the saved focused buffer when available."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-switch-restores-last-selected-window]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-switch-restores-last-selected-window]*"))
         (focus-buffer (get-buffer-create "*cc-focus*")))
     (unwind-protect
         (progn
@@ -10290,7 +10290,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-switch-restores-visible-sidebar-after-layout-restore ()
   "Test switching re-shows a visible sidebar after restoring session content."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-switch-restores-visible-sidebar]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-switch-restores-visible-sidebar]*"))
         (content-buffer (get-buffer-create "*cc-content*"))
         (focus-buffer (get-buffer-create "*cc-focus*"))
         (omp-ide--sessions (make-hash-table :test 'equal))
@@ -10343,7 +10343,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-switch-keeps-sidebar-visible-when-target-layout-lacks-it ()
   "Test switching keeps a currently visible sidebar even if target layout lacks one."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-switch-keeps-sidebar-visible]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-switch-keeps-sidebar-visible]*"))
         (content-buffer (get-buffer-create "*cc-content*"))
         (focus-buffer (get-buffer-create "*cc-focus*"))
         (omp-ide--sessions (make-hash-table :test 'equal))
@@ -10402,7 +10402,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-switch-adopts-restored-sidebar-without-showing-new-one ()
   "Test switching reuses a restored visible sidebar window instead of recreating it."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-switch-adopts-restored-sidebar]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-switch-adopts-restored-sidebar]*"))
         (content-buffer (get-buffer-create "*cc-content*"))
         (manager-buffer (omp-ide-manager--get-buffer '(:type global)))
         (omp-ide--sessions (make-hash-table :test 'equal))
@@ -10453,7 +10453,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-manager-switch-falls-back-to-session-buffer ()
   "Test restore falls back to session buffer when focused buffer is gone."
   (omp-ide-tests--reset-manager-state)
-  (let ((session-buffer (get-buffer-create "*claude-code[test-switch-falls-back-session]*"))
+  (let ((session-buffer (get-buffer-create "*omp[test-switch-falls-back-session]*"))
         (focus-buffer (get-buffer-create "*cc-focus*")))
     (unwind-protect
         (progn
@@ -10704,7 +10704,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-get-session-buffer-prefers-process-buffer ()
   "Test session buffer lookup prefers the live process buffer over the default name."
   (let* ((directory "/tmp/team-a/project/")
-         (session-buffer (generate-new-buffer "*claude-code[project]<team-a>*"))
+         (session-buffer (generate-new-buffer "*omp[project]<team-a>*"))
          (process (make-pipe-process :name "cc-buffer-lookup" :buffer session-buffer))
          (omp-ide--sessions (make-hash-table :test #'equal)))
     (unwind-protect
@@ -10722,8 +10722,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-current-session-buffer-routes-and-touches-exact-sibling ()
   "Input from a nonpreferred terminal stays on that sibling and promotes it."
   (let* ((directory "/tmp/project/")
-         (buffer-one (generate-new-buffer "*claude-code[project]*"))
-         (buffer-two (generate-new-buffer "*claude-code[project]*"))
+         (buffer-one (generate-new-buffer "*omp[project]*"))
+         (buffer-two (generate-new-buffer "*omp[project]*"))
          (omp-ide--sessions (make-hash-table :test #'equal)))
     (unwind-protect
         (progn
@@ -10753,8 +10753,8 @@ switch keeps the filter, and no process starts."
   "Test colliding directory basenames do not alias session buffers."
   (let* ((directory-a "/tmp/team-a/project/")
          (directory-b "/tmp/team-b/project/")
-         (session-buffer-a (generate-new-buffer "*claude-code[project]<team-a>*"))
-         (session-buffer-b (generate-new-buffer "*claude-code[project]*"))
+         (session-buffer-a (generate-new-buffer "*omp[project]<team-a>*"))
+         (session-buffer-b (generate-new-buffer "*omp[project]*"))
          (process-a (make-pipe-process :name "cc-collision-a" :buffer session-buffer-a))
          (omp-ide--sessions (make-hash-table :test #'equal)))
     (unwind-protect
@@ -10806,7 +10806,7 @@ switch keeps the filter, and no process starts."
   (let* ((scope '(:type global))
          (omp-ide-manager-persist-state nil)
          (manager-buffer (omp-ide-manager--get-buffer scope))
-         (session-buffer (generate-new-buffer "*claude-code[test-register-refresh]*"))
+         (session-buffer (generate-new-buffer "*omp[test-register-refresh]*"))
          (process (make-pipe-process :name "test-register-refresh"
                                      :buffer session-buffer))
          (session (omp-ide-session-create
@@ -10992,8 +10992,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-cleanup-kill-hook-keeps-native-process-owner ()
   "Later terminal kill hooks must not terminate a sibling session."
   (let* ((omp-ide--sessions (make-hash-table :test #'equal))
-         (buffer-a (generate-new-buffer "*claude-code[detach-a]*"))
-         (buffer-b (generate-new-buffer "*claude-code[detach-b]*"))
+         (buffer-a (generate-new-buffer "*omp[detach-a]*"))
+         (buffer-b (generate-new-buffer "*omp[detach-b]*"))
          (process-a (make-pipe-process :name "detach-a" :buffer buffer-a
                                        :noquery t))
          (process-b (make-pipe-process :name "detach-b" :buffer buffer-b
@@ -11041,7 +11041,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-cleanup-closes-session-window ()
   "Session cleanup deletes the window that displayed the exited session."
   (let* ((omp-ide--sessions (make-hash-table :test #'equal))
-         (buffer (generate-new-buffer "*claude-code[cleanup-window]*"))
+         (buffer (generate-new-buffer "*omp[cleanup-window]*"))
          (root (selected-window))
          (window (split-window root nil 'below)))
     (unwind-protect
@@ -11069,7 +11069,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-cleanup-keeps-undeletable-sole-window ()
   "Cleanup kills the buffer even when Emacs refuses to delete its window."
   (let* ((omp-ide--sessions (make-hash-table :test #'equal))
-         (buffer (generate-new-buffer "*claude-code[cleanup-sole-window]*"))
+         (buffer (generate-new-buffer "*omp[cleanup-sole-window]*"))
          (window (frame-root-window))
          (previous (window-buffer window)))
     (unwind-protect
@@ -11096,9 +11096,9 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-ghostel-title-observer-updates-exact-session ()
   "Test Ghostel titles update only their owning live session."
   (let* ((session-buffer-one
-          (generate-new-buffer "*claude-code[test-ghostel-title-one]*"))
+          (generate-new-buffer "*omp[test-ghostel-title-one]*"))
          (session-buffer-two
-          (generate-new-buffer "*claude-code[test-ghostel-title-two]*"))
+          (generate-new-buffer "*omp[test-ghostel-title-two]*"))
          (other-buffer
           (generate-new-buffer "*test-unregistered-ghostel-title*"))
          (session-one
@@ -11135,7 +11135,7 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-register-session-captures-early-ghostel-title ()
   "Test registration captures a Ghostel title reported during startup."
   (let* ((session-buffer
-          (generate-new-buffer "*claude-code[test-early-ghostel-title]*"))
+          (generate-new-buffer "*omp[test-early-ghostel-title]*"))
          (session
           (omp-ide-session-create
            :id "early-ghostel-title" :process session-buffer
@@ -11306,7 +11306,7 @@ switch keeps the filter, and no process starts."
         (insert ";; TODO: implement support\n")
         (goto-char (point-min))
         (omp-ide-implement-todo nil)
-        (should (equal prompt-label "Implement TODO in Claude Code: "))
+        (should (equal prompt-label "Implement TODO in the Agent: "))
         (should (string-match-p "Please implement code for this TODO comment on line 1"
                                 initial-input))
         (should (equal sent-prompt initial-input))))))
@@ -11749,8 +11749,8 @@ switch keeps the filter, and no process starts."
 
 (ert-deftest omp-ide-test-list-sessions-selects-exact-sibling ()
   (let* ((directory "/tmp/project/")
-         (buffer-one (generate-new-buffer "*claude-code[project]*"))
-         (buffer-two (generate-new-buffer "*claude-code[project]*"))
+         (buffer-one (generate-new-buffer "*omp[project]*"))
+         (buffer-two (generate-new-buffer "*omp[project]*"))
          (omp-ide--sessions (make-hash-table :test #'equal))
          selected-buffer)
     (unwind-protect
@@ -11809,8 +11809,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-list-related-sessions-selects-exact-sibling ()
   "Related-session choices retain separate IDs for same-directory siblings."
   (let* ((directory "/tmp/project/")
-         (buffer-a (generate-new-buffer "*claude-code[project]*"))
-         (buffer-b (generate-new-buffer "*claude-code[project]*"))
+         (buffer-a (generate-new-buffer "*omp[project]*"))
+         (buffer-b (generate-new-buffer "*omp[project]*"))
          (session-a (omp-ide-session-create
                      :id "a" :directory directory :buffer buffer-a
                      :last-accessed-at 2))
@@ -11846,8 +11846,8 @@ switch keeps the filter, and no process starts."
 (ert-deftest omp-ide-test-show-session-buffer-reuses-visible-session-window ()
   "Replace the visible Session without adding a window or changing focus."
   (let ((omp-ide-focus-on-open nil)
-        (target-buffer (generate-new-buffer "*claude-code[target]*"))
-        (visible-session-buffer (generate-new-buffer "*claude-code[current]*")))
+        (target-buffer (generate-new-buffer "*omp[target]*"))
+        (visible-session-buffer (generate-new-buffer "*omp[current]*")))
     (unwind-protect
         (save-window-excursion
           (delete-other-windows)
@@ -13573,8 +13573,8 @@ on grid row 10, so an end-aligned window would hide the prompt."
 (ert-deftest omp-ide-test-mcp-ediff-startup-shows-exact-sibling ()
   "Ediff restores the terminal owned by the requesting MCP session ID."
   (let* ((directory "/tmp/project/")
-         (terminal-a (generate-new-buffer "*claude-code[project]*"))
-         (terminal-b (generate-new-buffer "*claude-code[project]*"))
+         (terminal-a (generate-new-buffer "*omp[project]*"))
+         (terminal-b (generate-new-buffer "*omp[project]*"))
          (control-buffer (generate-new-buffer "*cc-ediff-control*"))
          (active-diffs (make-hash-table :test #'equal))
          (mcp-b (make-omp-ide-mcp-session
@@ -13788,8 +13788,8 @@ on grid row 10, so an end-aligned window would hide the prompt."
   "The active file becomes tool context for every same-directory sibling."
   (let* ((directory "/tmp/project/")
          (file-buffer (generate-new-buffer "*cc-mcp-active-file*"))
-         (terminal-one (generate-new-buffer "*claude-code[project]*"))
-         (terminal-two (generate-new-buffer "*claude-code[project]*"))
+         (terminal-one (generate-new-buffer "*omp[project]*"))
+         (terminal-two (generate-new-buffer "*omp[project]*"))
          (omp-ide--sessions (make-hash-table :test #'equal))
          (omp-ide-mcp--sessions (make-hash-table :test 'equal))
          (omp-ide-mcp-server--sessions (make-hash-table :test #'equal)))
@@ -15703,7 +15703,7 @@ account home of its host."
           (with-current-buffer file-buf
             (setq buffer-file-name "/tmp/test-context.el"))
           (with-temp-buffer
-            (rename-buffer "*claude-code[test-ctx]*")
+            (rename-buffer "*omp[test-ctx]*")
             ;; Mock window-list to return a window showing file-buf
             (cl-letf (((symbol-function 'window-list)
                        (lambda (&optional _frame _minibuf _window)
@@ -15718,7 +15718,7 @@ account home of its host."
 (ert-deftest omp-ide-test-get-context-buffer-no-file-visible ()
   "Test helper returns nil when no file buffer is visible."
   (with-temp-buffer
-    (rename-buffer "*claude-code[test-none]*")
+    (rename-buffer "*omp[test-none]*")
     (cl-letf (((symbol-function 'window-list)
                (lambda (&optional _frame _minibuf _window)
                  (list 'mock-win)))
@@ -16493,7 +16493,7 @@ spec 015 extends the reference conversion to the project pickers."
                                            :noquery t)))))
             (let ((result
                    (omp-ide--create-terminal-with-command
-                    "*claude-code[factory-command]*" working-dir
+                    "*omp[factory-command]*" working-dir
                     "printf 'oi-factory:%s:%s\\n' \"$CLAUDE_CODE_TEST\" \"$PWD\"; exec cat"
                     '("CLAUDE_CODE_TEST=1"))))
               (with-timeout (5 (ert-fail "The Agent command did not produce output"))
@@ -16535,7 +16535,7 @@ remote host, and adoption timers can run while one is current."
                        (error "Stop after capture"))))
             (should-error
              (omp-ide--create-terminal-with-command
-              "*claude-code[caller-shell]*" working-dir "true" nil))
+              "*omp[caller-shell]*" working-dir "true" nil))
             (should (equal program (default-value 'shell-file-name)))))
       (kill-buffer caller)
       (when (buffer-live-p buffer)
@@ -16545,7 +16545,7 @@ remote host, and adoption timers can run while one is current."
   "A requested name must not transfer an existing buffer or process."
   (let* ((omp-ide-cli-path "claude")
          (omp-ide-session-setup-hook nil)
-         (existing (generate-new-buffer "*claude-code[factory-existing]*"))
+         (existing (generate-new-buffer "*omp[factory-existing]*"))
          (existing-process (make-pipe-process :name "oi-existing-terminal"
                                               :buffer existing :noquery t))
          buffer process)
@@ -16609,7 +16609,7 @@ remote host, and adoption timers can run while one is current."
                          ('foreign existing-process)))))
             (should-error
              (omp-ide--create-terminal-with-command
-              "*claude-code[failed-constructor]*" temporary-file-directory
+              "*omp[failed-constructor]*" temporary-file-directory
               "claude" nil))
             (should-not (buffer-live-p partial))
             (should-not installation-attempted)
@@ -16688,7 +16688,7 @@ remote host, and adoption timers can run while one is current."
 (ert-deftest omp-ide-test-session-input-rejects-non-ghostel-modes ()
   "An old Session name must not permit Ghostel input into another mode."
   (with-temp-buffer
-    (rename-buffer "*claude-code[unsupported-input]*" t)
+    (rename-buffer "*omp[unsupported-input]*" t)
     (should-error (omp-ide-session-mode 1) :type 'user-error)
     (should-not omp-ide-session-mode)
     (cl-letf (((symbol-function 'omp-ide-session--clipboard-image-p)
@@ -16722,7 +16722,7 @@ remote host, and adoption timers can run while one is current."
   "Setup and registry cleanup must leave an unsupported live terminal untouched."
   (let* ((omp-ide--sessions (make-hash-table :test #'equal))
          (omp-ide-prevent-reflow-glitch nil)
-         (buffer (generate-new-buffer "*claude-code[unsupported-reload]*"))
+         (buffer (generate-new-buffer "*omp[unsupported-reload]*"))
          (process (make-pipe-process :name "oi-unsupported-terminal"
                                      :buffer buffer :noquery t))
          configured
@@ -16954,7 +16954,7 @@ remote host, and adoption timers can run while one is current."
   "A post-registration startup error tears down every ID-scoped resource."
   (let* ((omp-ide--sessions (make-hash-table :test #'equal))
          (omp-ide-cli-path "claude")
-         (buffer (generate-new-buffer "*claude-code[rollback]*"))
+         (buffer (generate-new-buffer "*omp[rollback]*"))
          (process (make-pipe-process :name "cc-create-rollback" :buffer buffer :noquery t))
          session-id stopped ended)
     (unwind-protect
@@ -16998,7 +16998,7 @@ remote host, and adoption timers can run while one is current."
          (omp-ide-use-zmx nil)
          (omp-ide-terminal-initialization-delay 0)
          (omp-ide--suppress-initial-display t)
-         (buffer (generate-new-buffer "*claude-code[silent-start]*"))
+         (buffer (generate-new-buffer "*omp[silent-start]*"))
          (process (make-pipe-process :name "oi-silent-start" :buffer buffer :noquery t)))
     (unwind-protect
         (save-window-excursion
@@ -17031,7 +17031,7 @@ remote host, and adoption timers can run while one is current."
            (omp-ide-terminal-initialization-delay 0)
            (omp-ide--suppress-initial-display nil)
            (directory temporary-file-directory)
-           (buffer (generate-new-buffer "*claude-code[reattach-test]*"))
+           (buffer (generate-new-buffer "*omp[reattach-test]*"))
            (editor (generate-new-buffer " *reattach-editor*"))
            (other (generate-new-buffer " *reattach-other*"))
            (status (generate-new-buffer " *reattach-status*"))
@@ -17085,7 +17085,7 @@ remote host, and adoption timers can run while one is current."
   "Test that session mode enables itself in Claude session buffers."
   (should (require 'omp-ide-session nil t))
   (with-temp-buffer
-    (rename-buffer "*claude-code[test-session]*" t)
+    (rename-buffer "*omp[test-session]*" t)
     (setq-local major-mode 'ghostel-mode)
     (omp-ide--maybe-enable-session-mode)
     (should omp-ide-session-mode)))
@@ -17093,8 +17093,8 @@ remote host, and adoption timers can run while one is current."
 (ert-deftest omp-ide-test-session-mode-command-promotes-exact-sibling ()
   "Ordinary commands in a terminal make its exact live record preferred."
   (let* ((directory "/tmp/project/")
-         (terminal-a (generate-new-buffer "*claude-code[activity-a]*"))
-         (terminal-b (generate-new-buffer "*claude-code[activity-b]*"))
+         (terminal-a (generate-new-buffer "*omp[activity-a]*"))
+         (terminal-b (generate-new-buffer "*omp[activity-b]*"))
          (omp-ide--sessions (make-hash-table :test #'equal)))
     (unwind-protect
         (progn
@@ -17130,7 +17130,7 @@ remote host, and adoption timers can run while one is current."
                (lambda (&optional _buffer)
                  (setq activity-called t))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-control-g]*" t)
+        (rename-buffer "*omp[test-control-g]*" t)
         (setq-local major-mode 'ghostel-mode)
         (omp-ide-session-send-control-g)
         (should sent)
@@ -17483,7 +17483,7 @@ OWNER supplies the remote input marker, or `unmarked' for an old attachment."
   "Test that the session mode installs the clipboard paste keybinding."
   (should (require 'omp-ide-session nil t))
   (with-temp-buffer
-    (rename-buffer "*claude-code[test-paste]*" t)
+    (rename-buffer "*omp[test-paste]*" t)
     (setq-local major-mode 'ghostel-mode)
     (omp-ide-session-mode 1)
     (should (eq (key-binding (kbd "s-v"))
@@ -17502,7 +17502,7 @@ OWNER supplies the remote input marker, or `unmarked' for an old attachment."
           (define-key evil-map (kbd "C-z") #'previous-line)
           (define-key omp-ide-session-mode-map (kbd "C-z") #'ignore)
           (with-temp-buffer
-            (rename-buffer "*claude-code[test-evil-precedence]*" t)
+            (rename-buffer "*omp[test-evil-precedence]*" t)
             (setq-local major-mode 'ghostel-mode)
             (setq-local emulation-mode-map-alists
                         (list (list (cons t evil-map))))
@@ -17519,7 +17519,7 @@ OWNER supplies the remote input marker, or `unmarked' for an old attachment."
   (let ((ghostel-semi-char-map (make-sparse-keymap))
         (ghostel-line-map (make-sparse-keymap))
         (non-session-buffer (generate-new-buffer " *non-session-ghostel*"))
-        (session-buffer (generate-new-buffer "*claude-code[test-ghostel-paste]*")))
+        (session-buffer (generate-new-buffer "*omp[test-ghostel-paste]*")))
     (define-key ghostel-semi-char-map (kbd "s-v") #'ghostel-yank)
     (define-key ghostel-line-map (kbd "s-v") #'ignore)
     (unwind-protect
@@ -17557,7 +17557,7 @@ OWNER supplies the remote input marker, or `unmarked' for an old attachment."
                (lambda (&optional _buffer)
                  (setq activity-called t))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-send-string-idle]*" t)
+        (rename-buffer "*omp[test-send-string-idle]*" t)
         (setq-local major-mode 'ghostel-mode)
         (omp-ide-session-send-string "status")
         (should (equal sent-string "status"))
@@ -17575,7 +17575,7 @@ OWNER supplies the remote input marker, or `unmarked' for an old attachment."
                (lambda (&optional _buffer)
                  (setq activity-called t))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-send-return-idle]*" t)
+        (rename-buffer "*omp[test-send-return-idle]*" t)
         (setq-local major-mode 'ghostel-mode)
         (omp-ide-session-send-return)
         (should (equal sent-string "\r"))
@@ -17593,7 +17593,7 @@ OWNER supplies the remote input marker, or `unmarked' for an old attachment."
                (lambda (&optional _buffer)
                  (setq activity-called t))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-send-escape-idle]*" t)
+        (rename-buffer "*omp[test-send-escape-idle]*" t)
         (setq-local major-mode 'ghostel-mode)
         (omp-ide-session-send-escape)
         (should (equal sent-string "\e"))
@@ -17611,7 +17611,7 @@ OWNER supplies the remote input marker, or `unmarked' for an old attachment."
                (lambda (&optional _buffer)
                  (setq activity-called t))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-ghostel-interrupt]*" t)
+        (rename-buffer "*omp[test-ghostel-interrupt]*" t)
         (setq-local major-mode 'ghostel-mode)
         (omp-ide-session-mode 1)
         (omp-ide-session-send-interrupt)
@@ -17648,7 +17648,7 @@ are stubbed."
                ((symbol-function 'run-at-time)
                 (lambda (_time _repeat fn &rest args) (apply fn args))))
        (with-temp-buffer
-         (rename-buffer "*claude-code[test-editor-handoff]*" t)
+         (rename-buffer "*omp[test-editor-handoff]*" t)
          (setq-local major-mode 'ghostel-mode)
          (use-local-map ghostel-map)
          (omp-ide-session-mode 1)
@@ -18107,7 +18107,7 @@ not pull another Session's prompt into itself."
                     ((symbol-function 'omp-ide-session-host)
                      (lambda (_) nil)))
             (let ((session-buffer (current-buffer))
-                  (other-session (generate-new-buffer "*claude-code[test-other-session]*")))
+                  (other-session (generate-new-buffer "*omp[test-other-session]*")))
               (unwind-protect
                   (save-window-excursion
                     (delete-other-windows)
@@ -18362,7 +18362,7 @@ The callback gets the buffer that visits the file, even when
                (lambda (&optional _buffer)
                  (setq activity-called t))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-send-string-paste-ghostel]*" t)
+        (rename-buffer "*omp[test-send-string-paste-ghostel]*" t)
         (setq-local major-mode 'ghostel-mode)
         (omp-ide-session-send-string "status" t)
         (should (equal pasted-string "status"))
@@ -18376,7 +18376,7 @@ The callback gets the buffer that visits the file, even when
         (activity-called nil)
         (scheduled nil)
         (cancelled nil))
-    (let ((session-buffer (generate-new-buffer "*claude-code[test-send-string-visible-idle]*")))
+    (let ((session-buffer (generate-new-buffer "*omp[test-send-string-visible-idle]*")))
       (unwind-protect
           (save-window-excursion
             (delete-other-windows)
@@ -18426,8 +18426,8 @@ The callback gets the buffer that visits the file, even when
 
 (ert-deftest omp-ide-test-session-output-observers-preserve-buffer-ownership ()
   "Both Ghostel output paths update their own Session and reject unsupported modes."
-  (let* ((session-buffer (generate-new-buffer "*claude-code[output-owner]*"))
-         (other-buffer (generate-new-buffer "*claude-code[output-sibling]*"))
+  (let* ((session-buffer (generate-new-buffer "*omp[output-owner]*"))
+         (other-buffer (generate-new-buffer "*omp[output-sibling]*"))
          (process (make-pipe-process :name "oi-output-owner"
                                      :buffer session-buffer :noquery t))
          (omp-ide-session-working-delay 0)
@@ -18470,7 +18470,7 @@ The callback gets the buffer that visits the file, even when
   "Empty native PTY batches mark a Session working only at Agent output
 rates.  A periodic idle repaint never does, and the text filter never
 counts `()' at all."
-  (let* ((buffer (generate-new-buffer "*claude-code[native-burst]*"))
+  (let* ((buffer (generate-new-buffer "*omp[native-burst]*"))
          (process (make-pipe-process :name "oi-native-burst" :buffer buffer :noquery t))
          (omp-ide-session-working-delay 0)
          (omp-ide-session-working-hook nil)
@@ -18508,8 +18508,8 @@ counts `()' at all."
 only a state change reaches the state setter.  A local Session ignores
 the title while MCP reports its state, and reads it when IDE integration
 is off."
-  (let ((remote (generate-new-buffer "*claude-code[title-remote]*"))
-        (local (generate-new-buffer "*claude-code[title-local]*"))
+  (let ((remote (generate-new-buffer "*omp[title-remote]*"))
+        (local (generate-new-buffer "*omp[title-local]*"))
         (calls 0))
     (unwind-protect
         (cl-letf (((symbol-function 'omp-ide-session-idle--buffer-visible-in-focused-frame-p)
@@ -18563,7 +18563,7 @@ is off."
   "Test that terminal output observers do not log raw backend payloads."
   (should (require 'omp-ide-session-idle nil t))
   (let ((debug-calls nil)
-        (session-buffer (generate-new-buffer "*claude-code[test-idle-no-output-log]*")))
+        (session-buffer (generate-new-buffer "*omp[test-idle-no-output-log]*")))
     (unwind-protect
         (let ((omp-ide-debug t))
           (with-current-buffer session-buffer
@@ -18589,7 +18589,7 @@ is off."
 (ert-deftest omp-ide-test-ghostel-advice-errors-never-drop-terminal-work ()
   "A failing observer still lets Ghostel write output, report focus, and resize."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-advice-error]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-advice-error]*"))
         ran)
     (unwind-protect
         (with-current-buffer session-buffer
@@ -18618,7 +18618,7 @@ is off."
         (omp-ide-session-working-hook nil)
         (omp-ide-session-working-resize-suppress-delay 60))
     (with-temp-buffer
-      (rename-buffer "*claude-code[focus-report]*" t)
+      (rename-buffer "*omp[focus-report]*" t)
       (setq-local major-mode 'ghostel-mode
                   omp-ide-session-tracking-started-p t)
       (omp-ide-session-working-record-output)
@@ -18631,7 +18631,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-record-activity-does-not-arm-visible-session ()
   "Visible focused sessions clear idle state without arming a timer."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-visible-activity]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-visible-activity]*"))
         (scheduled nil)
         (cancelled nil))
     (unwind-protect
@@ -18668,7 +18668,7 @@ is off."
   (should (require 'omp-ide-session-idle nil t))
   (let ((scheduled-delay nil)
         (cancelled nil)
-        (session-buffer (generate-new-buffer "*claude-code[test-idle-hidden-activity]*")))
+        (session-buffer (generate-new-buffer "*omp[test-idle-hidden-activity]*")))
     (unwind-protect
         (cl-letf (((symbol-function 'timerp)
                    (lambda (timer)
@@ -18696,7 +18696,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-record-activity-does-not-arm-prompt-edited-session ()
   "Prompt editing keeps a hidden session disarmed after backend output."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-prompt-activity]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-prompt-activity]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-activity.md*"))
         (session-dir "/tmp/claude-code-idle-prompt-activity/")
         (scheduled nil))
@@ -18737,7 +18737,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-fire-timer-does-not-mark-idle-during-prompt-edit ()
   "Prompt editing suppresses idle transition for the owning session."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-prompt-fire]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-prompt-fire]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-fire.md*"))
         (session-dir "/tmp/claude-code-idle-prompt-fire/")
         (hook-runs 0))
@@ -18775,7 +18775,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-visibility-refresh-clears-visible-timer ()
   "Visibility refresh cancels pending timers for visible focused sessions."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((visible-buffer (generate-new-buffer "*claude-code[test-idle-visible-timer-clear]*"))
+  (let ((visible-buffer (generate-new-buffer "*omp[test-idle-visible-timer-clear]*"))
         (cancelled nil))
     (unwind-protect
         (save-window-excursion
@@ -18805,7 +18805,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-visibility-change-clears-prompt-edited-session ()
   "Window refresh clears the timer for the session owning the selected prompt buffer."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-prompt-visible]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-prompt-visible]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-visible.md*"))
         (session-dir "/tmp/claude-code-idle-prompt-visible/")
         (cancelled nil))
@@ -18850,7 +18850,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-prompt-exit-does-not-auto-rearm ()
   "Leaving prompt editing does not start a fresh idle timer."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-prompt-exit]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-prompt-exit]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-exit.md*"))
         (session-dir "/tmp/claude-code-idle-prompt-exit/")
         (scheduled nil))
@@ -18898,8 +18898,8 @@ is off."
 (ert-deftest omp-ide-test-session-idle-prompt-editing-does-not-suppress-other-session ()
   "Prompt editing only clears the timer for the owning session."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-owning-session]*"))
-        (other-session-buffer (generate-new-buffer "*claude-code[test-idle-other-session]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-owning-session]*"))
+        (other-session-buffer (generate-new-buffer "*omp[test-idle-other-session]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-other.md*"))
         (session-dir "/tmp/claude-code-idle-owning-session/")
         (other-session-dir "/tmp/claude-code-idle-other-session/")
@@ -18951,8 +18951,8 @@ is off."
 (ert-deftest omp-ide-test-session-idle-prompt-buffer-context-beats-manager-state ()
   "Selected prompt buffer context determines the owning session."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-1-buffer (generate-new-buffer "*claude-code[test-idle-prompt-session-1]*"))
-        (session-2-buffer (generate-new-buffer "*claude-code[test-idle-prompt-session-2]*"))
+  (let ((session-1-buffer (generate-new-buffer "*omp[test-idle-prompt-session-1]*"))
+        (session-2-buffer (generate-new-buffer "*omp[test-idle-prompt-session-2]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-context.md*"))
         (session-1-dir "/tmp/claude-code-idle-session-1/")
         (session-2-dir "/tmp/claude-code-idle-session-2/")
@@ -19010,7 +19010,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-visible-unselected-prompt-suppresses-idle ()
   "A visible prompt buffer suppresses idle even when another window is selected."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-visible-unselected-prompt]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-visible-unselected-prompt]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-visible-unselected.md*"))
         (other-buffer (generate-new-buffer "*cc-visible-unselected-other*"))
         (session-dir "/tmp/claude-code-idle-visible-unselected/")
@@ -19052,7 +19052,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-tmp-prompt-window-history-suppresses-idle ()
   "A tmp prompt buffer suppresses idle when it replaced the session in the same window."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-tmp-prompt-history]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-tmp-prompt-history]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-tmp-history.md*"))
         (hook-runs 0))
     (unwind-protect
@@ -19082,7 +19082,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-tmp-prompt-visible-session-fallback-resolves-owner ()
   "A tmp prompt buffer resolves its owner from a visible sibling session buffer."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-tmp-prompt-visible-session]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-tmp-prompt-visible-session]*"))
         (prompt-buffer (generate-new-buffer "*cc-prompt-tmp-visible-session.md*"))
         (other-buffer (generate-new-buffer "*cc-tmp-prompt-visible-session-other*")))
     (unwind-protect
@@ -19109,7 +19109,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-reset-does-not-arm-visible-session ()
   "Visible focused sessions do not schedule a timer when reset directly."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-visible-reset]*"))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-visible-reset]*"))
         (scheduled nil)
         (cancelled nil))
     (unwind-protect
@@ -19154,7 +19154,7 @@ is off."
                (setq reader-buffer buffer)
                "git status")))
         (with-temp-buffer
-          (rename-buffer "*claude-code[test-command-reader]*" t)
+          (rename-buffer "*omp[test-command-reader]*" t)
           (setq-local major-mode 'ghostel-mode)
           (omp-ide-session-mode 1)
           (omp-ide-session-insert-command)
@@ -19169,7 +19169,7 @@ is off."
                (lambda (string &optional paste)
                  (setq sent (cons string paste)))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-omp-packets]*" t)
+        (rename-buffer "*omp[test-omp-packets]*" t)
         (setq-local major-mode 'ghostel-mode)
         (setq-local omp-ide--session-cli-type 'omp)
         (omp-ide-session-mode 1)
@@ -19188,7 +19188,7 @@ is off."
                (lambda (string &optional paste)
                  (setq sent (cons string paste)))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-insert-in-place]*" t)
+        (rename-buffer "*omp[test-insert-in-place]*" t)
         (setq-local major-mode 'ghostel-mode)
         (setq-local omp-ide--session-cli-type 'omp)
         (omp-ide-session-mode 1)
@@ -19212,7 +19212,7 @@ is off."
                (setq reader-buffer buffer)
                "src/main.el")))
         (with-temp-buffer
-          (rename-buffer "*claude-code[test-file-reader]*" t)
+          (rename-buffer "*omp[test-file-reader]*" t)
           (setq-local major-mode 'ghostel-mode)
           (omp-ide-session-mode 1)
           (omp-ide-session-insert-file-reference)
@@ -19227,7 +19227,7 @@ is off."
   "Test that toggling session idle enables monitoring."
   (should (require 'omp-ide-session-idle nil t))
   (with-temp-buffer
-    (rename-buffer "*claude-code[test-idle-toggle]*" t)
+    (rename-buffer "*omp[test-idle-toggle]*" t)
     (omp-ide-session-idle-toggle)
     (should omp-ide-session-idle-enabled)))
 
@@ -19265,7 +19265,7 @@ is off."
                (setq suppressed-buffer buffer)
                nil)))
         (with-temp-buffer
-          (rename-buffer "*claude-code[test-idle]*" t)
+          (rename-buffer "*omp[test-idle]*" t)
           (omp-ide-session-idle-enable)
           (omp-ide-session-idle-reset-timer)
           (should (equal timer-delay omp-ide-session-idle-delay))
@@ -19283,7 +19283,7 @@ is off."
                  (setq scheduled t)
                  'mock-idle-timer)))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-idle-enable]*" t)
+        (rename-buffer "*omp[test-idle-enable]*" t)
         (omp-ide-session-idle-enable)
         (should omp-ide-session-idle-enabled)
         (should-not scheduled)
@@ -19293,7 +19293,7 @@ is off."
   "Test that firing the idle timer marks the session buffer idle."
   (should (require 'omp-ide-session-idle nil t))
   (with-temp-buffer
-    (rename-buffer "*claude-code[test-idle-fire]*" t)
+    (rename-buffer "*omp[test-idle-fire]*" t)
     (setq omp-ide-session-idle-enabled t
           omp-ide-session-idle-p nil)
     (omp-ide-session-idle--fire-timer (current-buffer))
@@ -19303,7 +19303,7 @@ is off."
   "Test that a stale idle callback does not mark the buffer idle when disabled."
   (should (require 'omp-ide-session-idle nil t))
   (with-temp-buffer
-    (rename-buffer "*claude-code[test-idle-disabled-fire]*" t)
+    (rename-buffer "*omp[test-idle-disabled-fire]*" t)
     (setq omp-ide-session-idle-enabled nil
           omp-ide-session-idle-p nil)
     (omp-ide-session-idle--fire-timer (current-buffer))
@@ -19316,7 +19316,7 @@ is off."
          (lambda (_buffer)
            t)))
     (with-temp-buffer
-      (rename-buffer "*claude-code[test-idle-suppressed-fire]*" t)
+      (rename-buffer "*omp[test-idle-suppressed-fire]*" t)
       (setq omp-ide-session-idle-enabled t
             omp-ide-session-idle-p nil)
       (omp-ide-session-idle--fire-timer (current-buffer))
@@ -19325,7 +19325,7 @@ is off."
 (ert-deftest omp-ide-test-session-idle-fire-timer-defers-while-visible-and-focused ()
   "Test visible focused sessions do not transition to idle."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((session-buffer (generate-new-buffer "*claude-code[test-idle-visible-focused]*")))
+  (let ((session-buffer (generate-new-buffer "*omp[test-idle-visible-focused]*")))
     (unwind-protect
         (save-window-excursion
           (delete-other-windows)
@@ -19345,8 +19345,8 @@ is off."
 (ert-deftest omp-ide-test-session-idle-visibility-refresh-clears-only-visible-focused-idle-sessions ()
   "Test visibility refresh clears idle only for visible focused session buffers."
   (should (require 'omp-ide-session-idle nil t))
-  (let ((visible-buffer (generate-new-buffer "*claude-code[test-idle-visible-refresh]*"))
-        (hidden-buffer (generate-new-buffer "*claude-code[test-idle-hidden-refresh]*")))
+  (let ((visible-buffer (generate-new-buffer "*omp[test-idle-visible-refresh]*"))
+        (hidden-buffer (generate-new-buffer "*omp[test-idle-hidden-refresh]*")))
     (unwind-protect
         (save-window-excursion
           (delete-other-windows)
@@ -19382,7 +19382,7 @@ is off."
                  (setq timer-delay delay)
                  'mock-idle-timer)))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-idle-reset]*" t)
+        (rename-buffer "*omp[test-idle-reset]*" t)
         (setq omp-ide-session-idle-enabled t
               omp-ide-session-idle-p t
               omp-ide-session-working-p t)
@@ -19395,7 +19395,7 @@ is off."
   "Test that disabling idle monitoring clears the idle flag immediately."
   (should (require 'omp-ide-session-idle nil t))
   (with-temp-buffer
-    (rename-buffer "*claude-code[test-idle-disable]*" t)
+    (rename-buffer "*omp[test-idle-disable]*" t)
     (setq omp-ide-session-idle-enabled t
           omp-ide-session-idle-p t
           omp-ide-session-working-p t)
@@ -19408,7 +19408,7 @@ is off."
   (should (require 'omp-ide-session-idle nil t))
   (let ((omp-ide-session-idle-default-enabled nil))
     (with-temp-buffer
-      (rename-buffer "*claude-code[test-idle-setup]*" t)
+      (rename-buffer "*omp[test-idle-setup]*" t)
       (setq omp-ide-session-idle-p t
             omp-ide-session-working-p t)
       (omp-ide-session-idle--setup-buffer)
@@ -19422,7 +19422,7 @@ is off."
              (lambda (&optional _buffer)
                t)))
     (with-temp-buffer
-      (rename-buffer "*claude-code[test-idle-working-activity]*" t)
+      (rename-buffer "*omp[test-idle-working-activity]*" t)
       (setq omp-ide-session-idle-enabled t
             omp-ide-session-idle-p t
             omp-ide-session-working-p nil)
@@ -19441,7 +19441,7 @@ is off."
                        scheduled-callback (list function args))
                  'mock-working-timer)))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-working-output]*" t)
+        (rename-buffer "*omp[test-working-output]*" t)
         (setq omp-ide-session-working-p nil)
         (omp-ide-session-working-record-output)
         (should omp-ide-session-working-p)
@@ -19453,7 +19453,7 @@ is off."
   "Test the working timer clears the working flag."
   (should (require 'omp-ide-session-idle nil t))
   (with-temp-buffer
-    (rename-buffer "*claude-code[test-working-fire]*" t)
+    (rename-buffer "*omp[test-working-fire]*" t)
     (setq omp-ide-session-working-p t
           omp-ide-session-working-timer 'mock-working-timer)
     (omp-ide-session-working--fire-timer (current-buffer))
@@ -19470,7 +19470,7 @@ is off."
              (lambda (&rest _args)
                'mock-working-timer)))
     (with-temp-buffer
-      (rename-buffer "*claude-code[test-working-resize-suppress]*" t)
+      (rename-buffer "*omp[test-working-resize-suppress]*" t)
       (setq omp-ide-session-working-p nil
             omp-ide-session-working-suppress-until 100.5)
       (omp-ide-session-working-record-output)
@@ -19489,7 +19489,7 @@ is off."
                  (setq scheduled-delay delay)
                  'mock-working-timer)))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-working-resize-expired]*" t)
+        (rename-buffer "*omp[test-working-resize-expired]*" t)
         (setq omp-ide-session-working-p nil
               omp-ide-session-working-suppress-until 100.5)
         (omp-ide-session-working-record-output)
@@ -19505,8 +19505,8 @@ is off."
         (omp-ide-session-working-delay 0)
         (omp-ide-session-working-hook nil)
         (omp-ide-session-working-resize-suppress-delay 60)
-        (first (generate-new-buffer "*claude-code[resize-first]*"))
-        (second (generate-new-buffer "*claude-code[resize-second]*")))
+        (first (generate-new-buffer "*omp[resize-first]*"))
+        (second (generate-new-buffer "*omp[resize-second]*")))
     (unwind-protect
         (cl-letf (((symbol-function 'ghostel--adjust-size)
                    (lambda (&rest _) (omp-ide-session-working-record-output)))
@@ -19556,7 +19556,7 @@ is off."
                        scheduled-callback (list function args))
                  'mock-startup-tracking-timer)))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-tracking-setup]*" t)
+        (rename-buffer "*omp[test-tracking-setup]*" t)
         (omp-ide-session-idle--setup-buffer)
         (should omp-ide-session-idle-enabled)
         (should-not omp-ide-session-working-p)
@@ -19579,7 +19579,7 @@ is off."
                    (setq scheduled-delay delay))
                  'mock-timer)))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-tracking-output-grace]*" t)
+        (rename-buffer "*omp[test-tracking-output-grace]*" t)
         (setq omp-ide-session-idle-enabled t
               omp-ide-session-tracking-started-p nil)
         (omp-ide-session-idle-record-activity)
@@ -19608,7 +19608,7 @@ is off."
                    (setq scheduled-delay delay)
                    'mock-idle-timer))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-tracking-grace-expiry]*" t)
+        (rename-buffer "*omp[test-tracking-grace-expiry]*" t)
         (omp-ide-session-idle--setup-buffer)
         (should (= startup-timer-count 1))
         (apply (car scheduled-startup-callback) (cadr scheduled-startup-callback))
@@ -19626,7 +19626,7 @@ is off."
                  (push delay scheduled-delays)
                  'mock-idle-timer)))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-idle-setup-enabled]*" t)
+        (rename-buffer "*omp[test-idle-setup-enabled]*" t)
         (omp-ide-session-idle--setup-buffer)
         (should omp-ide-session-idle-enabled)
         (should (equal scheduled-delays
@@ -19648,7 +19648,7 @@ is off."
                (lambda (&rest _args)
                  (setq hook-runs (1+ hook-runs)))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-idle-old-callback]*" t)
+        (rename-buffer "*omp[test-idle-old-callback]*" t)
         (setq omp-ide-session-idle-enabled t
               omp-ide-session-idle-p nil)
         (omp-ide-session-idle-reset-timer)
@@ -19672,7 +19672,7 @@ is off."
                (lambda (&rest _args)
                  (setq hook-runs (1+ hook-runs)))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-idle-disable-old-callback]*" t)
+        (rename-buffer "*omp[test-idle-disable-old-callback]*" t)
         (setq omp-ide-session-idle-enabled t
               omp-ide-session-idle-p nil)
         (omp-ide-session-idle-reset-timer)
@@ -19698,7 +19698,7 @@ is off."
              (lambda (_buffer)
                suppressed)))
         (with-temp-buffer
-          (rename-buffer "*claude-code[test-idle-suppressed-old-callback]*" t)
+          (rename-buffer "*omp[test-idle-suppressed-old-callback]*" t)
           (setq omp-ide-session-idle-enabled t
                 omp-ide-session-idle-p nil)
           (omp-ide-session-idle-reset-timer)
@@ -19716,7 +19716,7 @@ is off."
                  (setq hook-buffer (car args))
                  (should (eq hook 'omp-ide-session-idle-hook)))))
       (with-temp-buffer
-        (rename-buffer "*claude-code[test-idle-hook]*" t)
+        (rename-buffer "*omp[test-idle-hook]*" t)
         (omp-ide-session-idle-enable)
         (omp-ide-session-idle--fire-timer (current-buffer))
         (should (eq hook-buffer (current-buffer)))))))
@@ -19731,7 +19731,7 @@ is off."
              (lambda (&rest _args)
                nil)))
     (with-temp-buffer
-      (rename-buffer "*claude-code[test-idle-working-fire]*" t)
+      (rename-buffer "*omp[test-idle-working-fire]*" t)
       (setq omp-ide-session-idle-enabled t
             omp-ide-session-idle-p nil
             omp-ide-session-working-p t)
@@ -22824,7 +22824,7 @@ A repeat of the same title saves nothing."
          (cl-labels
              ((add-target
                 (id host)
-                (let* ((buffer (generate-new-buffer "*claude-code[remote-test]*"))
+                (let* ((buffer (generate-new-buffer "*omp[remote-test]*"))
                        (process (make-pipe-process
                                  :name "oi-remote-client" :buffer buffer
                                  :noquery t :sentinel #'ignore))
@@ -23147,7 +23147,7 @@ killed zmx names, LIST-CALLS, and DIR, an accessible directory.
                 :order order :created-at 100.0)))
             (add-local
               (id name)
-              (let* ((buffer (generate-new-buffer "*claude-code[local-test]*"))
+              (let* ((buffer (generate-new-buffer "*omp[local-test]*"))
                      (process (make-pipe-process
                                :name "oi-local-client" :buffer buffer
                                :noquery t :sentinel #'ignore)))
@@ -26858,7 +26858,7 @@ result arrives never has that result applied to the row now at its key."
         (let* ((omp-ide-remote-hosts '("host-a"))
                (omp-ide-remote-project-view-hosts '("host-a"))
                (omp-ide-manager-layout-preset 'magit-left)
-               (agent (generate-new-buffer "*claude-code[remote-presets]*"))
+               (agent (generate-new-buffer "*omp[remote-presets]*"))
                (agent-process (make-pipe-process :name "remote-presets" :buffer agent :noquery t))
                (git-view (generate-new-buffer "*captured-remote-provider*"))
                (dired-view (generate-new-buffer "*direct-remote-dired*"))
@@ -26970,9 +26970,9 @@ result arrives never has that result applied to the row now at its key."
         (let* ((omp-ide-remote-hosts '("host-a"))
                (omp-ide-remote-project-view-hosts '("host-a"))
                (omp-ide-manager-layout-preset 'magit-left)
-               (agent (generate-new-buffer "*claude-code[navigation-remote]*"))
+               (agent (generate-new-buffer "*omp[navigation-remote]*"))
                (process (make-pipe-process :name "navigation-remote" :buffer agent :noquery t))
-               (local-agent (generate-new-buffer "*claude-code[navigation-local]*"))
+               (local-agent (generate-new-buffer "*omp[navigation-local]*"))
                (view (generate-new-buffer "*navigation-remote-view*"))
                (local-view (generate-new-buffer "*navigation-local-view*"))
                (directory "/rpc:host-a:/srv/repo/sub/")
@@ -27045,8 +27045,8 @@ result arrives never has that result applied to the row now at its key."
         (let* ((omp-ide-remote-hosts '("host-a"))
                (omp-ide-remote-project-view-hosts '("host-a"))
                (omp-ide-manager-layout-preset preset)
-               (agent (generate-new-buffer "*claude-code[moved-directory]*"))
-               (local-agent (generate-new-buffer "*claude-code[moved-local]*"))
+               (agent (generate-new-buffer "*omp[moved-directory]*"))
+               (local-agent (generate-new-buffer "*omp[moved-local]*"))
                (process (make-pipe-process :name "moved-directory" :buffer agent :noquery t))
                (view (generate-new-buffer "*moved-directory-view*"))
                (local-view (generate-new-buffer "*moved-local-view*"))
@@ -27123,9 +27123,9 @@ result arrives never has that result applied to the row now at its key."
           (let* ((omp-ide-remote-hosts '("host-a"))
                  (omp-ide-remote-project-view-hosts '("host-a"))
                  (omp-ide-manager-layout-preset 'shell-left)
-                 (agent (generate-new-buffer "*claude-code[stale-remote]*"))
+                 (agent (generate-new-buffer "*omp[stale-remote]*"))
                  (agent-process (make-pipe-process :name "stale-remote" :buffer agent :noquery t))
-                 (replacement (generate-new-buffer "*claude-code[new-attachment]*"))
+                 (replacement (generate-new-buffer "*omp[new-attachment]*"))
                  (replacement-process (make-pipe-process :name "new-attachment" :buffer replacement :noquery t))
                  (ghostel-mode-hook nil)
                  (shell (omp-ide-tests--create-companion-pipe "*unpublished-remote-shell*"))
@@ -27184,9 +27184,9 @@ result arrives never has that result applied to the row now at its key."
       (let* ((omp-ide-remote-hosts '("host-a"))
              (omp-ide-remote-project-view-hosts '("host-a"))
              (omp-ide-manager-layout-preset 'shell-right)
-             (agent (generate-new-buffer "*claude-code[saved-remote]*"))
+             (agent (generate-new-buffer "*omp[saved-remote]*"))
              (agent-process (make-pipe-process :name "saved-remote" :buffer agent :noquery t))
-             (away (generate-new-buffer "*claude-code[away]*"))
+             (away (generate-new-buffer "*omp[away]*"))
              (ghostel-mode-hook nil)
              (shell (omp-ide-tests--create-companion-pipe "*saved-remote-shell*"))
              (process (buffer-local-value 'ghostel--process shell))
@@ -29866,8 +29866,8 @@ Every switch to the Session replays the shell, so later skips are silent."
 (ert-deftest omp-ide-test-remote-awareness-session-for-buffer-matches-private ()
   "The public buffer-to-Session accessor matches the private lookup,
 and returns nil for a buffer that owns no Session."
-  (let* ((buffer (generate-new-buffer "*claude-code[remote-awareness-buf]*"))
-         (other-buffer (generate-new-buffer "*claude-code[remote-awareness-none]*"))
+  (let* ((buffer (generate-new-buffer "*omp[remote-awareness-buf]*"))
+         (other-buffer (generate-new-buffer "*omp[remote-awareness-none]*"))
          (omp-ide--sessions (make-hash-table :test #'equal)))
     (unwind-protect
         (progn
@@ -29894,7 +29894,7 @@ private qualification function."
   "The project-local CLI path write refuses and names the host for a
 Session with a host, for both operations, before it resolves a
 project root or touches dir-locals."
-  (let* ((buffer (generate-new-buffer "*claude-code[remote-awareness-guard]*"))
+  (let* ((buffer (generate-new-buffer "*omp[remote-awareness-guard]*"))
          (omp-ide--sessions (make-hash-table :test #'equal)))
     (unwind-protect
         (with-current-buffer buffer
@@ -29924,7 +29924,7 @@ write, for both operations."
   (omp-ide-tests--with-temp-directory
    (lambda ()
      (let* ((root default-directory)
-            (buffer (generate-new-buffer "*claude-code[remote-awareness-local]*"))
+            (buffer (generate-new-buffer "*omp[remote-awareness-local]*"))
             (omp-ide--sessions (make-hash-table :test #'equal))
             (file (omp-ide--project-dir-locals-file root)))
        (unwind-protect
@@ -29950,7 +29950,7 @@ write, for both operations."
   "The set/clear project-agent suffixes should refuse and name the host
 for a remote Session, before they resolve a project root or touch
 dir-locals."
-  (let* ((buffer (generate-new-buffer "*claude-code[remote-awareness-agent-guard]*"))
+  (let* ((buffer (generate-new-buffer "*omp[remote-awareness-agent-guard]*"))
          (omp-ide--sessions (make-hash-table :test #'equal)))
     (unwind-protect
         (with-current-buffer buffer

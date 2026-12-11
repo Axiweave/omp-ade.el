@@ -25,7 +25,7 @@
 ;;; Commentary:
 
 ;; This file provides transient menus for OMP IDE, offering
-;; a convenient interface for all Claude Code operations.
+;; a convenient interface for all OMP IDE operations.
 
 ;;; Code:
 
@@ -150,7 +150,7 @@
 ;;; Helper Functions
 
 (defun omp-ide--has-active-session-p ()
-  "Check if there's an attached Claude Code session for the current buffer."
+  "Check if there's an attached Session for the current buffer."
   (when (omp-ide-mcp--get-current-session) t))
 
 (defun omp-ide--has-project-session-p ()
@@ -195,11 +195,11 @@
   "Dynamic description for starting another session."
   (if (and omp-ide-bypass-permissions-by-default
            (omp-ide--permissions-bypass-available-p))
-      "Start new Claude Code session (skip permissions)"
-    "Start new Claude Code session"))
+      "Start new Session (skip permissions)"
+    "Start new Session"))
 
 (defun omp-ide--start-if-no-session (&optional bypass arg)
-  "Start another Claude Code session for the current project.
+  "Start another Session for the current project.
 When BYPASS is non-nil, bypass permissions.
 With prefix ARG, select the CLI for this launch."
   (interactive (list nil current-prefix-arg))
@@ -226,7 +226,7 @@ With prefix ARG, select the CLI for this launch."
     "Start in current dir"))
 
 (defun omp-ide--current-directory-if-no-session (&optional bypass arg)
-  "Start another Claude Code session in the current directory.
+  "Start another Session in the current directory.
 When BYPASS is non-nil, bypass permissions.
 With prefix ARG, select the CLI for this launch."
   (interactive (list nil current-prefix-arg))
@@ -246,12 +246,12 @@ With prefix ARG, select the CLI for this launch."
     "Start in current dir"))
 
 (defun omp-ide--current-directory-skip-permissions (&optional arg)
-  "Start Claude Code in the current directory with permissions bypass."
+  "Start the Agent in the current directory with permissions bypass."
   (interactive "P")
   (omp-ide--current-directory-if-no-session t arg))
 
 (defun omp-ide--continue-if-no-session (&optional bypass arg)
-  "Continue Claude Code in another session.
+  "Continue the Agent in another session.
 When BYPASS is non-nil, bypass permissions.
 With prefix ARG, select the CLI for this launch."
   (interactive (list nil current-prefix-arg))
@@ -271,7 +271,7 @@ With prefix ARG, select the CLI for this launch."
     "Resume session (from previous conversation)"))
 
 (defun omp-ide--resume-if-no-session (&optional bypass arg)
-  "Resume Claude Code in another session.
+  "Resume the Agent in another session.
 When BYPASS is non-nil, bypass permissions.
 With prefix ARG, select the CLI for this launch."
   (interactive (list nil current-prefix-arg))
@@ -451,34 +451,34 @@ no meaning for a remote Agent (FR-013)."
               (kill-buffer buffer))))))))
 
 (defun omp-ide-toggle-window ()
-  "Toggle visibility of Claude Code window.
+  "Toggle visibility of Session window.
 If called from a Claude terminal buffer, toggle that window.
 Otherwise, if multiple sessions exist, prompt for selection."
   (interactive)
   (omp-ide-toggle))
 
 (defun omp-ide-show-version-info ()
-  "Show detailed version information for Claude Code CLI."
+  "Show detailed version information for Agent CLI."
   (interactive)
   (if (omp-ide--ensure-cli)
       (let ((version-output
              (with-temp-buffer
                (call-process omp-ide-cli-path nil t nil "--version")
                (buffer-string))))
-        (with-output-to-temp-buffer "*Claude Code Version*"
-          (princ "Claude Code CLI Version Information\n")
+        (with-output-to-temp-buffer "*OMP IDE CLI Version*"
+          (princ "Agent CLI Version Information\n")
           (princ "===================================\n\n")
           (princ version-output)
           (princ "\n\nExecutable path: ")
           (princ (executable-find omp-ide-cli-path))))
-    (user-error "Claude Code CLI not available")))
+    (user-error "Agent CLI not available")))
 
 (defun omp-ide-show-mcp-sessions ()
   "Show information about active MCP sessions."
   (interactive)
   (let ((sessions (omp-ide-mcp--active-sessions)))
     (if sessions
-        (with-output-to-temp-buffer "*Claude Code MCP Sessions*"
+        (with-output-to-temp-buffer "*OMP IDE MCP Sessions*"
           (princ "Active MCP Sessions\n")
           (princ "==================\n\n")
           (dolist (session sessions)
@@ -498,7 +498,7 @@ Otherwise, if multiple sessions exist, prompt for selection."
   (interactive)
   (let ((sessions (omp-ide-mcp--active-sessions)))
     (if sessions
-        (with-output-to-temp-buffer "*Claude Code Active Ports*"
+        (with-output-to-temp-buffer "*OMP IDE Active Ports*"
           (princ "Active MCP Server Ports\n")
           (princ "======================\n\n")
           (dolist (session sessions)
@@ -508,7 +508,7 @@ Otherwise, if multiple sessions exist, prompt for selection."
       (omp-ide-log "No active MCP servers"))))
 
 (defun omp-ide-toggle-debug-mode ()
-  "Toggle Claude Code debug mode."
+  "Toggle OMP IDE debug mode."
   (interactive)
   (setq omp-ide-debug (not omp-ide-debug))
   (omp-ide-log "Debug mode %s" (if omp-ide-debug "enabled" "disabled")))
@@ -832,13 +832,13 @@ This never contacts a host while the menu itself is displayed."
     ("<f11>" "Debugging" omp-ide-debug-menu)]])
 
 (transient-define-prefix omp-ide-insert-menu ()
-  "Claude Code insert menu."
+  "OMP IDE insert menu."
   ["Insert"
    ("p" "Send project @path" omp-ide-send-project)])
 
 (transient-define-prefix omp-ide-config-menu ()
-  "Claude Code configuration menu."
-  ["Claude Code Configuration"
+  "OMP IDE configuration menu."
+  ["OMP IDE Configuration"
    ["Window Settings"
     ("s" "Set window side" omp-ide--set-window-side)
     ("w" "Set window width" omp-ide--set-window-width)
@@ -871,8 +871,8 @@ This never contacts a host while the menu itself is displayed."
    ("S" "Save configuration" omp-ide--save-config)])
 
 (transient-define-prefix omp-ide-debug-menu ()
-  "Claude Code debug menu."
-  ["Claude Code Debug"
+  "OMP IDE debug menu."
+  ["OMP IDE Debug"
    ["Status"
     ("S" "Check CLI status" omp-ide-check-status)
     ("v" "Show version info" omp-ide-show-version-info)]

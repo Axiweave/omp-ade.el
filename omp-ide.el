@@ -1,4 +1,4 @@
-;;; omp-ide.el --- Claude Code integration for Emacs  -*- lexical-binding: t; -*-
+;;; omp-ide.el --- Oh My Pi and coding Agent integration for Emacs  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2025 Yoav Orot
 ;; Copyright (C) 2026 Yu-Fu Fu
@@ -27,13 +27,14 @@
 
 ;;; Commentary:
 
-;; OMP IDE integration for Emacs provides seamless integration
-;; with Claude Code CLI through the Model Context Protocol (MCP).
-;; It supports file operations, diagnostics, and editor state management.
+;; OMP IDE runs project-aware terminal Sessions of coding Agents in
+;; Emacs.  Oh My Pi (omp) is the main Agent.  Claude Code, Codex,
+;; OpenCode, and Pi are also supported.
 ;;
-;; This package starts a WebSocket server that Claude Code CLI connects to,
-;; enabling real-time communication between Emacs and Claude.  It supports
-;; multiple concurrent sessions per project.
+;; For Claude Code, this package also starts a WebSocket server that
+;; the Claude Code CLI connects to through the Model Context Protocol
+;; (MCP), for file operations, diagnostics, and editor state.  It
+;; supports multiple concurrent sessions per project.
 ;;
 ;; Features:
 ;; - Automatic IDE mode activation when starting Claude
@@ -45,11 +46,11 @@
 ;; - Emacs MCP tools for xref and project navigation
 ;;
 ;; Usage:
-;; M-x omp-ide - Start Claude Code for current project
+;; M-x omp-ide - Start the Agent for current project
 ;; M-x omp-ide-continue - Continue most recent conversation in directory
-;; M-x omp-ide-resume - Resume Claude Code with previous conversation
-;; M-x omp-ide-stop - Stop Claude Code for current project
-;; M-x omp-ide-switch-to-buffer - Switch to project's Claude buffer
+;; M-x omp-ide-resume - Resume the Agent with previous conversation
+;; M-x omp-ide-stop - Stop the Agent for current project
+;; M-x omp-ide-switch-to-buffer - Switch to project's Session buffer
 ;; M-x omp-ide-list-sessions - List and switch between all sessions
 ;; M-x omp-ide-check-status - Check CLI availability and version
 ;; M-x omp-ide-insert-at-mentioned - Send selected text to Claude
@@ -111,7 +112,7 @@
 ;;; Customization
 
 (defgroup omp-ide nil
-  "Claude Code integration for Emacs."
+  "Oh My Pi and coding Agent integration for Emacs."
   :group 'tools
   :prefix "omp-ide-")
 
@@ -152,13 +153,13 @@ layout first.")
        (member value (mapcar #'cdr omp-ide-agent-definitions))))
 
 (defcustom omp-ide-cli-path "claude"
-  "Path to the Claude Code CLI executable."
+  "Path to the Agent CLI executable."
   :type 'string
   :safe #'omp-ide--supported-agent-p
   :group 'omp-ide)
 
 (defcustom omp-ide-buffer-name-function #'omp-ide--default-buffer-name
-  "Function to generate buffer names for Claude Code sessions.
+  "Function to generate buffer names for Sessions.
 The function is called with one argument, the working directory,
 and should return a string to use as the buffer name."
   :type 'function
@@ -170,7 +171,7 @@ and should return a string to use as the buffer name."
   :group 'omp-ide)
 
 (defcustom omp-ide-cli-extra-flags ""
-  "Additional flags to pass to the Claude Code CLI.
+  "Additional flags to pass to the Agent CLI.
 This should be a string of space-separated flags, e.g. \"--model opus\"."
   :type 'string
   :group 'omp-ide)
@@ -209,7 +210,7 @@ Can be one of:
   :group 'omp-ide)
 
 (defcustom omp-ide-window-side 'right
-  "Side of the frame where the Claude Code window should appear.
+  "Side of the frame where the Session window should appear.
 Can be `'left', `'right', `'top', or `'bottom'."
   :type '(choice (const :tag "Left" left)
                  (const :tag "Right" right)
@@ -218,32 +219,32 @@ Can be `'left', `'right', `'top', or `'bottom'."
   :group 'omp-ide)
 
 (defcustom omp-ide-window-width 90
-  "Width of the Claude Code side window when opened on left or right."
+  "Width of the Session window when opened on left or right."
   :type 'integer
   :group 'omp-ide)
 
 (defcustom omp-ide-window-height 20
-  "Height of the Claude Code side window when opened on top or bottom."
+  "Height of the Session window when opened on top or bottom."
   :type 'integer
   :group 'omp-ide)
 
 (defcustom omp-ide-focus-on-open t
-  "Whether to focus the Claude Code window when it opens."
+  "Whether to focus the Session window when it opens."
   :type 'boolean
   :group 'omp-ide)
 
 (defcustom omp-ide-focus-claude-after-ediff t
-  "Whether to focus the Claude Code window after opening ediff.
-When non-nil (default), focus returns to the Claude Code window
+  "Whether to focus the Session window after opening ediff.
+When non-nil (default), focus returns to the Session window
 after opening ediff.  When nil, focus remains on the ediff control
 window, allowing direct interaction with the diff controls."
   :type 'boolean
   :group 'omp-ide)
 
 (defcustom omp-ide-show-claude-window-in-ediff t
-  "Whether to show the Claude Code side window when viewing diffs.
-When non-nil (default), the Claude Code side window is restored
-after opening ediff.  When nil, the Claude Code window remains
+  "Whether to show the Session window when viewing diffs.
+When non-nil (default), the Session window is restored
+after opening ediff.  When nil, the Session window remains
 hidden during diff viewing, giving you more screen space for the
 diff comparison."
   :type 'boolean
@@ -275,19 +276,19 @@ When nil, the current tab remains active when ediff is opened."
   :group 'omp-ide)
 
 (defcustom omp-ide-use-side-window t
-  "Whether to display Claude Code in a side window.
-When non-nil (default), Claude Code opens in a dedicated side window
+  "Whether to display the Session in a side window.
+When non-nil (default), the Session opens in a dedicated side window
 controlled by `omp-ide-window-side' and related settings.
-When nil, Claude Code opens in a regular buffer that follows standard
+When nil, the Session opens in a regular buffer that follows standard
 display-buffer behavior."
   :type 'boolean
   :group 'omp-ide)
 
 
 (defcustom omp-ide-prevent-reflow-glitch t
-  "Workaround for Claude Code terminal scrolling bug #1422.
+  "Workaround for Session terminal scrolling bug #1422.
 When non-nil (default), prevents the terminal from reflowing on height-only
-changes which can trigger uncontrollable scrolling in Claude Code.
+changes which can trigger uncontrollable scrolling in the Agent.
 See: https://github.com/anthropics/claude-code/issues/1422
 This setting should be removed once the upstream bug is fixed."
   :type 'boolean
@@ -356,7 +357,7 @@ window when no manager sidebar is visible."
 ;;; Variables
 
 (defvar omp-ide--cli-available nil
-  "Whether Claude Code CLI is available and detected.")
+  "Whether Agent CLI is available and detected.")
 
 ;; `master-mode' is `on' or `off' from the omp title brand, or nil before
 ;; the Session reports it; see `omp-ide--title-master-mode'.
@@ -371,7 +372,7 @@ window when no manager sidebar is visible."
   "Last assigned session order keyed by normalized directory.")
 
 (defvar omp-ide--last-accessed-buffer nil
-  "The most recently accessed Claude Code buffer.")
+  "The most recently accessed Session buffer.")
 
 (defvar omp-ide--live-prompt-terminal-window-sync-timer nil
   "Timer used to coalesce deferred live-prompt terminal window sync passes.")
@@ -428,7 +429,7 @@ whitespace, and always appends a trailing space."
    " "))
 
 (defun omp-ide--any-visible-session-buffer ()
-  "Return a live Claude Code session buffer with a window on this frame.
+  "Return a live Session buffer with a window on this frame.
 Returns nil if no session buffer currently has a visible window."
   (let (found)
     (maphash (lambda (_id session)
@@ -586,10 +587,10 @@ referencing a file that is not part of a project."
             (with-current-buffer buffer
               (omp-ide--terminal-send-string
                (omp-ide--format-insertion reference-body) t))
-            (omp-ide-debug "Sent file reference to Claude Code: %s"
+            (omp-ide-debug "Sent file reference to the Agent: %s"
                            reference-body)
             (omp-ide--maybe-switch-to-window buffer))
-        (user-error "No Claude Code session or prompt buffer for this project")))))
+        (user-error "No Session or prompt buffer for this project")))))
 
 (defun omp-ide--sync-terminal-dimensions (buffer window)
   "Synchronize Ghostel process dimensions in BUFFER with WINDOW.
@@ -663,7 +664,7 @@ A suppression error is logged and never stops the resize."
 
 (defun omp-ide--default-buffer-name (directory)
   "Generate default buffer name for DIRECTORY."
-  (format "*claude-code[%s]*"
+  (format "*omp[%s]*"
           (file-name-nondirectory (directory-file-name directory))))
 
 (defun omp-ide--get-working-directory ()
@@ -1030,7 +1031,7 @@ project-aware working directory."
       (omp-ide--get-working-directory)))
 
 (defun omp-ide--get-buffer-name (&optional directory)
-  "Get the buffer name for the Claude Code session in DIRECTORY.
+  "Get the buffer name for the Session in DIRECTORY.
 If DIRECTORY is not provided, use the current working directory."
   (funcall omp-ide-buffer-name-function
            (or directory (omp-ide--get-working-directory))))
@@ -1076,7 +1077,7 @@ variable is nil or the buffer has no visible window."
 (defun omp-ide--get-context-buffer ()
   "Return the buffer to use for file/selection context.
 If the current buffer is visiting a file, return it directly.
-If the current buffer is a Claude Code session buffer, find the
+If the current buffer is a Session buffer, find the
 most recent visible file-visiting buffer in another window on
 the current frame.  Returns nil if no suitable buffer is found."
   (cond
@@ -1160,7 +1161,7 @@ range should be attached."
         (omp-ide--cleanup-on-exit session-id)))))
 
 (defun omp-ide--cleanup-all-sessions ()
-  "Clean up all active Claude Code sessions."
+  "Clean up all active Sessions."
   (dolist (session-id (hash-table-keys omp-ide--sessions))
     (when-let* ((session (omp-ide--get-session session-id)))
       (when (process-live-p (omp-ide-session-process session))
@@ -1271,7 +1272,7 @@ DISPOSITION `failed-remote-launch' forgets every row from the failed launch."
       (unless keep-buffer
         (let ((kill-buffer-query-functions nil))
           (kill-buffer buffer))))
-    (omp-ide-debug "Cleaned up Claude Code session for %s"
+    (omp-ide-debug "Cleaned up Session for %s"
                    (omp-ide--path-basename directory))))
 
 (defun omp-ide--cleanup-on-exit (session-id &optional keep-buffer expected-process disposition)
@@ -1358,14 +1359,14 @@ basename prefix.  Unknown commands fall back to \\='claude."
   (omp-ide--cli-type-for-command omp-ide-cli-path))
 
 (defun omp-ide--detect-cli ()
-  "Detect if Claude Code CLI is available."
+  "Detect if Agent CLI is available."
   (let ((available (condition-case nil
                        (eq (call-process omp-ide-cli-path nil nil nil "--version") 0)
                      (error nil))))
     (setq omp-ide--cli-available available)))
 
 (defun omp-ide--ensure-cli ()
-  "Ensure Claude Code CLI is available, detect if needed."
+  "Ensure Agent CLI is available, detect if needed."
   (unless omp-ide--cli-available
     (omp-ide--detect-cli))
   omp-ide--cli-available)
@@ -1383,7 +1384,7 @@ If the window is not visible, it will be shown in a side window."
           ;; Track this buffer as last accessed when closing
           (setq omp-ide--last-accessed-buffer existing-buffer)
           (delete-window window)
-          (omp-ide-debug "Claude Code window hidden"))
+          (omp-ide-debug "Session window hidden"))
       ;; Window is not visible, show it
       (progn
         (omp-ide--display-buffer-in-side-window existing-buffer)
@@ -1393,7 +1394,7 @@ If the window is not visible, it will be shown in a side window."
                               (omp-ide-session-id live-session))))
           (when (fboundp 'tab-bar--current-tab)
             (setf (omp-ide-mcp-session-original-tab session) (tab-bar--current-tab))))
-        (omp-ide-debug "Claude Code window shown")))))
+        (omp-ide-debug "Session window shown")))))
 
 (defun omp-ide--build-claude-command (&optional continue resume session-id)
   "Build the Claude command with optional flags.
@@ -2148,7 +2149,7 @@ Both paths skip local Agent builders, MCP startup, and local zmx wrapping."
               (omp-ide-zmx--remote-attach-command host zmx-name client-marker)))
            (buffer-name
             (generate-new-buffer-name
-             (format "*claude-code[%s@%s]*"
+             (format "*omp[%s@%s]*"
                      (omp-ide--path-basename working-dir) host)))
            buffer process session launch-ready)
       (unless launch-mode
@@ -2318,7 +2319,7 @@ remote attachment after a pending identity read."
 CONTINUE and RESUME select the CLI conversation mode.  FORCE-NEW creates a
 sibling even when a session already exists for the directory."
   (unless (omp-ide--ensure-cli)
-    (user-error "Claude Code CLI not available.  Please install it and ensure it's in PATH"))
+    (user-error "Agent CLI not available.  Please install it and ensure it's in PATH"))
   (omp-ide--cleanup-dead-processes)
   (let* ((working-dir (or directory (omp-ide--get-working-directory)))
          (existing (omp-ide--preferred-session working-dir)))
@@ -2336,7 +2337,7 @@ sibling even when a session already exists for the directory."
 
 ;;;###autoload
 (defun omp-ide (&optional new-session)
-  "Run Claude Code in a terminal for the current project or directory."
+  "Run the Agent in a terminal for the current project or directory."
   (interactive "P")
   (omp-ide--start-session nil nil nil new-session))
 
@@ -2348,13 +2349,13 @@ sibling even when a session already exists for the directory."
 
 ;;;###autoload
 (defun omp-ide-current-directory ()
-  "Run Claude Code in a terminal for the current directory."
+  "Run the Agent in a terminal for the current directory."
   (interactive)
   (omp-ide--start-session nil nil (omp-ide--get-current-directory)))
 
 ;;;###autoload
 (defun omp-ide-resume ()
-  "Resume Claude Code in a terminal for the current project or directory.
+  "Resume the Agent in a terminal for the current project or directory.
 This starts Claude with the -r (resume) flag to continue the previous
 conversation."
   (interactive)
@@ -2362,7 +2363,7 @@ conversation."
 
 ;;;###autoload
 (defun omp-ide-continue ()
-  "Continue the most recent Claude Code conversation in the current directory.
+  "Continue the most recent Agent conversation in the current directory.
 This starts Claude with the -c (continue) flag to continue the most recent
 conversation in the current directory."
   (interactive)
@@ -2370,7 +2371,7 @@ conversation in the current directory."
 
 ;;;###autoload
 (defun omp-ide-check-status ()
-  "Check Claude Code CLI status."
+  "Check Agent CLI status."
   (interactive)
   (omp-ide--detect-cli)
   (if omp-ide--cli-available
@@ -2378,12 +2379,12 @@ conversation in the current directory."
              (with-temp-buffer
                (call-process omp-ide-cli-path nil t nil "--version")
                (buffer-string))))
-        (omp-ide-log "Claude Code CLI version: %s" (string-trim version-output)))
-    (omp-ide-log "Claude Code is not installed.")))
+        (omp-ide-log "Agent CLI version: %s" (string-trim version-output)))
+    (omp-ide-log "The Agent CLI is not installed.")))
 
 ;;;###autoload
 (defun omp-ide-stop (&optional session-id)
-  "Stop the Claude Code session identified by SESSION-ID.
+  "Stop the Session identified by SESSION-ID.
 Without SESSION-ID, resolve the exact session attached to the current
 buffer before falling back to the session for the current project or
 directory.  For a zmx-backed local session, ask before killing the
@@ -2413,7 +2414,7 @@ instead of a local kill."
                   (omp-ide-session-create :directory directory :buffer buffer))))))
     (cond
      ((null session)
-      (omp-ide-log "No Claude Code session is running in this directory"))
+      (omp-ide-log "No Session is running in this directory"))
      ((omp-ide-session-host session)
       (omp-ide--stop-remote-session session))
      (t
@@ -2442,7 +2443,7 @@ SESSION may be a disconnected row with no buffer."
         (kill-buffer buffer))
       (when (and zmx-name session-id)
         (omp-ide-manager-session-ended session-id t))
-      (omp-ide-log "Stopping Claude Code in %s..."
+      (omp-ide-log "Stopping the Agent in %s..."
                    (file-name-nondirectory (directory-file-name directory))))))
 
 (defun omp-ide--stop-remote-session (session)
@@ -3181,7 +3182,7 @@ destination, list zmx sessions on that remote host instead."
 
 ;;;###autoload
 (defun omp-ide-switch-to-buffer ()
-  "Switch to the Claude Code buffer for the current project.
+  "Switch to the Session buffer for the current project.
 If the buffer is not visible, display it in the configured side window.
 If the buffer is already visible, switch focus to it."
   (interactive)
@@ -3191,7 +3192,7 @@ If the buffer is already visible, switch focus to it."
           (select-window window)
         ;; Buffer exists but not visible, display it
         (omp-ide--display-buffer-in-side-window buffer))
-    (user-error "No Claude Code session for this project.  Use M-x omp-ide to start one")))
+    (user-error "No Session for this project.  Use M-x omp-ide to start one")))
 
 ;;;###autoload
 (defun omp-ide-list-related-sessions ()
@@ -3220,7 +3221,7 @@ If the buffer is already visible, switch focus to it."
                (cons label (omp-ide-session-id session))))
            related-sessions))
     (if choices
-        (let ((choice (completing-read "Switch to related Claude Code session: "
+        (let ((choice (completing-read "Switch to related Session: "
                                        choices nil t)))
           (when choice
             (let* ((session-id (alist-get choice choices nil nil #'string=))
@@ -3231,11 +3232,11 @@ If the buffer is already visible, switch focus to it."
                     (omp-ide--touch-session session-id)
                     (omp-ide--show-session-buffer buffer))
                 (user-error "Buffer for session %s no longer exists" choice)))))
-      (omp-ide-log "No related Claude Code sessions"))))
+      (omp-ide-log "No related Sessions"))))
 
 ;;;###autoload
 (defun omp-ide-list-sessions ()
-  "List all active Claude Code sessions and switch to selected one."
+  "List all active Sessions and switch to selected one."
   (interactive)
   (omp-ide--cleanup-dead-processes)
   (let ((sessions '()))
@@ -3251,7 +3252,7 @@ If the buffer is already visible, switch focus to it."
                          sessions))))
              omp-ide--sessions)
     (if sessions
-        (let ((choice (completing-read "Switch to Claude Code session: "
+        (let ((choice (completing-read "Switch to Session: "
                                        sessions nil t)))
           (when choice
             (let* ((session-id (alist-get choice sessions nil nil #'string=))
@@ -3263,12 +3264,12 @@ If the buffer is already visible, switch focus to it."
                     (omp-ide--touch-session session-id)
                     (omp-ide--show-session-buffer buffer))
                 (user-error "Buffer for session %s no longer exists" choice)))))
-      (omp-ide-log "No active Claude Code sessions"))))
+      (omp-ide-log "No active Sessions"))))
 
 ;;;###autoload
 (defun omp-ide-insert-at-mentioned ()
   "Insert selected text into Claude prompt.
-When called from a Claude Code session buffer, uses the most
+When called from a Session buffer, uses the most
 recent visible file-visiting buffer on the current frame."
   (interactive)
   (let* ((owner (omp-ide--session-for-buffer))
@@ -3286,10 +3287,10 @@ recent visible file-visiting buffer on the current frame."
                              (current-buffer))))
             (with-current-buffer ctx-buf
               (omp-ide-mcp-send-at-mentioned session))
-            (omp-ide-debug "Sent selection to Claude Code")
+            (omp-ide-debug "Sent selection to the Agent")
             (when-let* ((buffer (omp-ide--get-session-buffer)))
               (omp-ide--maybe-switch-to-window buffer))))
-      (user-error "Claude Code is not connected.  Please start Claude Code first"))))
+      (user-error "The Agent is not connected.  Please start a Session first"))))
 
 ;;;###autoload
 (defun omp-ide-set-omp-prompt-command (command)
@@ -3311,22 +3312,22 @@ recent visible file-visiting buffer on the current frame."
 
 ;;;###autoload
 (defun omp-ide-send-escape ()
-  "Send escape key to the Claude Code terminal buffer for the current project."
+  "Send escape key to the Session terminal buffer for the current project."
   (interactive)
   (if-let* ((buffer (omp-ide--get-session-buffer)))
       (with-current-buffer buffer
         (omp-ide--terminal-send-escape))
-    (user-error "No Claude Code session for this project")))
+    (user-error "No Session for this project")))
 
 ;;;###autoload
 (defun omp-ide-send-double-escape ()
-  "Send double escape to the Claude Code terminal for the current project."
+  "Send double escape to the Session terminal for the current project."
   (interactive)
   (if-let* ((buffer (omp-ide--get-session-buffer)))
       (with-current-buffer buffer
         (omp-ide--terminal-send-escape)
         (omp-ide--terminal-send-escape))
-    (user-error "No Claude Code session for this project")))
+    (user-error "No Session for this project")))
 
 ;;;###autoload
 (defun omp-ide-insert-newline ()
@@ -3341,12 +3342,12 @@ Send LF to Oh My Pi and backslash followed by Enter to other agents."
           ;; Let the prompt process the backslash before Return.
           (sit-for 0.1)
           (omp-ide--terminal-send-return)))
-    (user-error "No Claude Code session for this project")))
+    (user-error "No Session for this project")))
 
 
 ;;;###autoload
 (cl-defun omp-ide-send-prompt (&optional prompt (paste t))
-  "Send a prompt to the Claude Code terminal.
+  "Send a prompt to the Session terminal.
 When called interactively, reads a prompt from the minibuffer.
 When called programmatically, sends the given PROMPT string."
   (interactive)
@@ -3358,9 +3359,9 @@ When called programmatically, sends the given PROMPT string."
             ;; Small delay to ensure prompt text is processed before sending return
             (sit-for 0.1)
             (omp-ide--terminal-send-return))
-          (omp-ide-debug "Sent prompt to Claude Code: %s" prompt-to-send)
+          (omp-ide-debug "Sent prompt to the Agent: %s" prompt-to-send)
           (omp-ide--maybe-switch-to-window buffer)))
-    (user-error "No Claude Code session for this project")))
+    (user-error "No Session for this project")))
 
 (defun omp-ide--get-clipboard-text ()
   "Return the current clipboard contents as a plain string, or nil if unavailable."
@@ -3534,8 +3535,8 @@ Return non-nil when the caller should stop processing."
 CLIPBOARD-CONTEXT indicates whether clipboard text will be appended."
   (if (and clipboard-context
            (string-match-p "\\S-" clipboard-context))
-      "Implement TODO in Claude Code (clipboard context): "
-    "Implement TODO in Claude Code: "))
+      "Implement TODO in the Agent (clipboard context): "
+    "Implement TODO in the Agent: "))
 
 (defun omp-ide--implement-todo--build-prompt (arg)
   "Build the TODO implementation prompt for prefix ARG."
@@ -3663,7 +3664,7 @@ RANGE is a cons cell of 1-based start and end lines."
 
 ;;;###autoload
 (defun omp-ide-send-current-file ()
-  "Send current buffer's file path with @ prefix to the Claude Code terminal.
+  "Send current buffer's file path with @ prefix to the Session terminal.
 The path is relative to the target session's directory, or the
 absolute path when the file lies outside it (e.g. a file from a
 different project).  When an evil visual selection or Emacs region
@@ -3673,7 +3674,7 @@ not an automatic range attachment.  Without a selection, sends @path.
 Remote files require a Session on the exact configured RPC destination.
 Their references omit the editor's connection prefix.
 When called from Dired or Treemacs, uses the file at point.
-When called from a Claude Code session buffer, uses the most
+When called from a Session buffer, uses the most
 recent visible file-visiting buffer on the current frame."
   (interactive)
   (let* ((context (omp-ide--get-file-reference-context))
@@ -3700,7 +3701,7 @@ recent visible file-visiting buffer on the current frame."
 
 ;;;###autoload
 (defun omp-ide-send-file (arg)
-  "Send a project file path with @ prefix to the Claude Code terminal.
+  "Send a project file path with @ prefix to the Session terminal.
 With prefix ARG, use `read-file-name' from the Session directory or the
 project root instead of the configured search picker, and instead of
 `completing-read' over project files.
@@ -3768,7 +3769,7 @@ transport expands the home path during the prompt."
 
 ;;;###autoload
 (defun omp-ide-send-project ()
-  "Send a known project's root with @ prefix to the Claude Code terminal.
+  "Send a known project's root with @ prefix to the Session terminal.
 Prompt over the known projects of Projectile or `project.el', as
 selected by `omp-ide-manager-global-project-source'.  The
 absolute root is always sent, unlike `omp-ide-send-file',
@@ -3832,7 +3833,7 @@ context so selection state comes from the target file."
                (or (string-prefix-p "/rpc:" default-directory)
                    (ignore-errors (file-remote-p default-directory)))))
          (_ (when remote-context
-              (user-error "No Claude Code session for this project")))
+              (user-error "No Session for this project")))
          (working-dir
           (if session
               (omp-ide-session-directory session)
@@ -3846,11 +3847,11 @@ context so selection state comes from the target file."
             (omp-ide--get-session-buffer))))
     (if buffer
         (omp-ide--toggle-existing-window buffer working-dir)
-      (user-error "No Claude Code session for this project"))))
+      (user-error "No Session for this project"))))
 
 ;;;###autoload
 (defun omp-ide-toggle-recent ()
-  "Toggle visibility of the most recent Claude Code window.
+  "Toggle visibility of the most recent Session window.
 If any Claude window is visible, hide all of them.
 If no Claude windows are visible, show the most recently accessed one."
   (interactive)
@@ -3871,7 +3872,7 @@ If no Claude windows are visible, show the most recently accessed one."
     (cond
      ;; We found and closed visible windows
      (found-visible
-      (message "Closed all Claude Code windows"))
+      (message "Closed all Session windows"))
 
      ;; No windows were visible, show the most recent one
      ((and omp-ide--last-accessed-buffer
@@ -3879,11 +3880,11 @@ If no Claude windows are visible, show the most recently accessed one."
       (omp-ide--touch-session-for-buffer
        omp-ide--last-accessed-buffer)
       (omp-ide--display-buffer-in-side-window omp-ide--last-accessed-buffer)
-      (message "Opened most recent Claude Code session"))
+      (message "Opened most recent Session"))
 
      ;; No recent session available
      (t
-      (user-error "No recent Claude Code session to toggle")))))
+      (user-error "No recent Session to toggle")))))
 
 (omp-ide-manager--initialize)
 

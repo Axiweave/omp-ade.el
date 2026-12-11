@@ -332,7 +332,7 @@ the rule the manager sidebar uses for its attention markers."
 (defun omp-ide-session-idle--ensure-session-buffer ()
   "Signal a user error unless the current buffer is a session buffer."
   (unless (omp-ide-session-buffer-p (current-buffer))
-    (user-error "Idle monitoring only applies to Claude Code session buffers")))
+    (user-error "Idle monitoring only applies to Session buffers")))
 
 (defun omp-ide-session-idle--arm-timer ()
   "Arm the idle timer for the current session buffer."
@@ -536,7 +536,7 @@ fresh output from the session backend."
               '(alert manager-and-alert))
     (when (fboundp 'alert)
       (alert (format "Session idle: %s" (buffer-name buffer))
-             :title "Claude Code"))))
+             :title "OMP IDE"))))
 
 (defun omp-ide-session-idle--real-activity-p (output)
   "Return non-nil when OUTPUT carries terminal bytes or a callback event.

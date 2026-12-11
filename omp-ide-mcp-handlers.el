@@ -107,7 +107,7 @@ Returns the session if found, nil otherwise."
             best-session)))))
 
 (defun omp-ide-mcp--find-claude-side-window ()
-  "Find the Claude Code side window in the current frame.
+  "Find the Session window in the current frame.
 Returns the window if found, nil otherwise."
   (let ((claude-buffer-name (omp-ide--get-buffer-name)))
     (cl-find-if (lambda (window)

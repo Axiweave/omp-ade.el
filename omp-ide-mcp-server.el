@@ -24,7 +24,7 @@
 ;;; Commentary:
 
 ;; This module provides an MCP tools server that exposes Emacs functions
-;; to Claude Code.  Unlike the IDE MCP server (which uses WebSocket),
+;; to the Agent.  Unlike the IDE MCP server (which uses WebSocket),
 ;; this uses HTTP/Streamable HTTP transport and provides access to
 ;; general Emacs functionality like xref, project navigation, etc.
 ;;
@@ -93,7 +93,7 @@ Each entry is (FUNCTION . PLIST) where PLIST contains:
   "Hash table mapping session IDs to session contexts.
 Each entry contains a plist with session information:
   :project-dir - The project directory for the session
-  :buffer - The Claude Code buffer
+  :buffer - The Session buffer
   :start-time - When the session was started")
 
 (defvar omp-ide-mcp-server--current-session-id nil
