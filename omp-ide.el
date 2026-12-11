@@ -1950,7 +1950,7 @@ remembered row's Session ID, order, and creation time."
          (session-id
           (or reusable-session-id
               (make-temp-name
-               (format "claude-%s-%s-"
+               (format "session-%s-%s-"
                        (file-name-nondirectory (directory-file-name working-dir))
                        (format-time-string "%Y%m%d-%H%M%S")))))
          (cli-type (omp-ide--current-cli-type))
@@ -2111,7 +2111,7 @@ Both paths skip local Agent builders, MCP startup, and local zmx wrapping."
       (user-error "Remote project directory must be absolute path text"))
     (let* ((session-id
             (or reusable-session-id
-                (make-temp-name (format "claude-remote-%s-" host))))
+                (make-temp-name (format "session-remote-%s-" host))))
            (cli-type
             (if launch-mode
                 (plist-get launch-spec :cli-type)

@@ -20931,7 +20931,7 @@ The resync ignores pin state and stored order keys."
   "Names follow <prefix><agent>-<project>-<id-short> with sanitizing."
   (let ((omp-ide-zmx-session-prefix "oi-"))
     (should (equal (omp-ide-zmx-session-name
-                    'omp "/tmp/My Project.el/" "claude-My Project.el-20260828-101112-a1b2c3")
+                    'omp "/tmp/My Project.el/" "session-My Project.el-20260828-101112-a1b2c3")
                    "oi-omp-my-project-el-a1b2c3"))
     (should (equal (omp-ide-zmx--offer-prefix 'claude "/tmp/proj")
                    "oi-claude-proj-"))))
@@ -21141,7 +21141,7 @@ TRACKED supplies the inherited tracking list, with nil meaning unset."
               ((symbol-function 'completing-read)
                (lambda (&rest _) (setq prompted t) "")))
       (let ((spec (omp-ide--zmx-launch-spec
-                   "/tmp/proj" nil nil "claude-proj-20260828-101112-a1b2c3" nil)))
+                   "/tmp/proj" nil nil "session-proj-20260828-101112-a1b2c3" nil)))
         (should-not prompted)
         (should (equal spec '("oi-omp-proj-a1b2c3")))))))
 
@@ -21161,7 +21161,7 @@ TRACKED supplies the inherited tracking list, with nil meaning unset."
                  (setq offered collection)
                  "oi-omp-proj-old1")))
       (let ((spec (omp-ide--zmx-launch-spec
-                   "/tmp/proj" nil nil "claude-proj-20260828-101112-a1b2c3" nil)))
+                   "/tmp/proj" nil nil "session-proj-20260828-101112-a1b2c3" nil)))
         (should (equal spec '("oi-omp-proj-old1" . t)))
         (should (equal offered '("oi-omp-proj-old1" "Create new session")))))))
 
@@ -21182,7 +21182,7 @@ TRACKED supplies the inherited tracking list, with nil meaning unset."
               ((symbol-function 'completing-read)
                (lambda (&rest _) (setq prompted t) "")))
       (let ((spec (omp-ide--zmx-launch-spec
-                   "/tmp/proj" nil nil "claude-proj-20260828-101112-a1b2c3" nil)))
+                   "/tmp/proj" nil nil "session-proj-20260828-101112-a1b2c3" nil)))
         (should-not prompted)
         (should (equal spec '("oi-omp-proj-a1b2c3")))))))
 
@@ -21201,7 +21201,7 @@ TRACKED supplies the inherited tracking list, with nil meaning unset."
       (dolist (mode '((t . nil) (nil . t)))
         (should (equal (omp-ide--zmx-launch-spec
                         "/tmp/proj" (car mode) (cdr mode)
-                        "claude-proj-20260828-101112-a1b2c3" nil)
+                        "session-proj-20260828-101112-a1b2c3" nil)
                        '("oi-omp-proj-old1" . t)))))))
 
 (ert-deftest omp-ide-test-zmx-launch-spec-continue-skips-attached ()
@@ -21219,7 +21219,7 @@ TRACKED supplies the inherited tracking list, with nil meaning unset."
       (dolist (mode '((t . nil) (nil . t)))
         (let ((spec (omp-ide--zmx-launch-spec
                      "/tmp/proj" (car mode) (cdr mode)
-                     "claude-proj-20260828-101112-a1b2c3" nil)))
+                     "session-proj-20260828-101112-a1b2c3" nil)))
           (should-not prompted)
           (should (equal spec '("oi-omp-proj-a1b2c3"))))))))
 
@@ -22291,7 +22291,7 @@ the Agent's self-reported hostname."
                 (omp-ide--start-remote-sibling-session
                  "host" "/srv/repo exact"))
           (should (equal (omp-ide-session-id session)
-                         "claude-remote-host-fixed"))
+                         "session-remote-host-fixed"))
           (should (equal (omp-ide-session-zmx-name session)
                          "oi-omp-repo-exact-fixed"))
           (should (equal (omp-ide-session-host session) "host"))
@@ -22302,7 +22302,7 @@ the Agent's self-reported hostname."
           (should (= (omp-ide-session-created-at session)
                      (omp-ide-session-last-accessed-at session)))
           (should (eq (omp-ide--get-session
-                       "claude-remote-host-fixed")
+                       "session-remote-host-fixed")
                       session))
           (should (eq displayed buffer))
           (should (eq metadata session))
@@ -22379,7 +22379,7 @@ the Agent's self-reported hostname."
           (should (= (hash-table-count omp-ide--sessions) 0))
           (should-not
            (omp-ide-manager--item-by-session-key
-            "claude-remote-host-a-fixed"))
+            "session-remote-host-a-fixed"))
           (should-not (buffer-live-p buffer))
           (should-not (process-live-p process)))
       (when (and (processp process) (process-live-p process))

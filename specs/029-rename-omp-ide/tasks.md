@@ -237,4 +237,4 @@ Task: T022-T025 in ~/.spacemacs.d-30
   - External editor handoff: `omp-ide-session-send-control-g` opened an `omp-editor-*.omp.md` draft in Emacs, for the local Session and for the `ramhorn` Session.
   - All test Sessions and the test Master are stopped, and `/tmp/oi-check` is gone on both hosts.
 - T051: the Session `cci-omp-claude-code-ide-el-BA0Gn3` no longer exists. The two links under `~/.omp/agent/` are removed, and their targets stay. `/tmp/omp-names.pl` did not exist.
-- Found, not changed: a generated Session ID still starts with `claude-` (`omp-ide.el`, two `format` calls). The manager shows the ID when two Sessions share a directory, for example `oi-check [claude-oi-check-20261212-003830-yLHfOm]`.
+- Found in the live checks: a generated Session ID started with `claude-` (`omp-ide.el`, two `format` calls), and the manager showed it when two Sessions shared a directory. The prefix is now `session-` (`session-remote-HOST-` for a remote Session). A new Session got the ID `session-oi-check-20261212-005013-9L3WJ6`.
