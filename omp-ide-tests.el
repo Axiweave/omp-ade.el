@@ -21065,50 +21065,6 @@ TRACKED supplies the inherited tracking list, with nil meaning unset."
       (should-error (apply #'omp-ide-zmx--remote-create-command invalid)
                     :type 'user-error))))
 
-(ert-deftest omp-ide-test-zmx-mosh-terminal-matches-ssh-and-falls-back ()
-  "A mosh host gives the zmx client the same fields as SSH, exactly once.
-A mosh error falls back to SSH.  A host outside the mosh list never runs mosh."
-  (let ((omp-ide-remote-hosts '("host" "other"))
-        (builders
-         (list (lambda (host _directory)
-                 (omp-ide-zmx--remote-attach-command host "target" "client"))
-               (lambda (host directory)
-                 (omp-ide-zmx--remote-create-command
-                  host directory "target name" "omp" '("two words" "q'\";$HOME")
-                  "client"))))
-        ;; Each run has its own temporary directory, so make the $PWD
-        ;; field relative to it.
-        (observe
-         (lambda (make-command)
-           (let* (root
-                  (fields (omp-ide-tests--observe-zmx-client
-                           (lambda (directory login)
-                             (setq root (file-truename default-directory))
-                             (funcall make-command directory login)))))
-             (cons (file-relative-name (file-truename (car fields)) root)
-                   (cdr fields))))))
-    (dolist (build builders)
-      (let ((expected
-             (let ((omp-ide-mosh-hosts nil))
-               (funcall observe
-                        (lambda (directory _login) (funcall build "host" directory))))))
-        (dolist (case '((("host") "exec \"$@\"" "host")
-                        (t "exit 10" "host")
-                        (("host") "exit 99" "other")))
-          (let ((omp-ide-mosh-hosts (nth 0 case)))
-            (should
-             (equal
-              (funcall
-               observe
-               (lambda (directory _login)
-                 (let ((mosh (expand-file-name "mosh" (car exec-path))))
-                   (with-temp-file mosh
-                     (insert "#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift\n"
-                             (nth 1 case) "\n"))
-                   (set-file-modes mosh #o700))
-                 (funcall build (nth 2 case) directory)))
-              expected))))))))
-
 
 (ert-deftest omp-ide-test-zmx-wrap-at-shared-seam-per-cli ()
   "Every CLI type gets wrapped through the shared terminal seam."

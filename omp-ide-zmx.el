@@ -85,26 +85,6 @@ default to empty lists, without local CLI or MCP settings."
   :type '(alist :key-type string :value-type plist)
   :group 'omp-ide)
 
-(defcustom omp-ide-mosh-hosts nil
-  "Configured remote hosts whose Agent terminals try mosh before SSH.
-The value is nil, t for every host in `omp-ide-remote-hosts',
-or a list of hosts.  The terminal uses SSH when this machine has no
-`mosh' program, and falls back to SSH when mosh exits with an error,
-for example when the host has no mosh-server.  A blocked UDP port
-does not end mosh, so it does not fall back.  Control requests always
-use SSH.
-
-mosh sends screen state, not output bytes.  It drops OSC 7, OSC 51,
-and APC sequences, terminal images, and scrollback.  On a mosh host,
-directory follow, Oh My Pi editor requests, and spawn announcements
-do not reach Emacs.  SSH agent forwarding ends with the setup SSH
-connection, so `SSH_AUTH_SOCK' names a dead socket.  zmx tracks that
-variable, so the attach also gives the dead socket to the Agent."
-  :type '(choice (const :tag "No host" nil)
-                 (const :tag "Every configured host" t)
-                 (repeat string))
-  :group 'omp-ide)
-
 (defconst omp-ide-zmx--ssh-options
   '("-o" "BatchMode=yes" "-o" "StrictHostKeyChecking=yes"
     "-o" "ConnectTimeout=10" "-o" "ConnectionAttempts=1"
@@ -846,44 +826,20 @@ An unset list uses the stock zmx 0.8.1 defaults."
             args)
     directory)))
 
-(defun omp-ide-zmx--terminal-command (host command)
-  "Return a local shell command running remote COMMAND on HOST in a terminal.
-Try mosh first when `omp-ide-mosh-hosts' selects HOST and this
-machine has mosh.  A mosh error then runs the SSH command, which is
-safe because `zmx attach' adopts a session that mosh already made."
-  (let ((ssh (mapconcat #'omp-ide-zmx--quote
-                        (append '("ssh" "-t") omp-ide-zmx--ssh-options
-                                (list host command))
-                        " "))
-        (mosh (and (or (eq omp-ide-mosh-hosts t)
-                       (member host omp-ide-mosh-hosts))
-                   (executable-find "mosh"))))
-    (if (not mosh)
-        ssh
-      (concat
-       "MOSH_TITLE_NOPREFIX=1 "
-       (mapconcat #'omp-ide-zmx--quote
-                  (list mosh
-                        (concat "--ssh="
-                                (mapconcat #'omp-ide-zmx--quote
-                                           (cons "ssh" omp-ide-zmx--ssh-options)
-                                           " "))
-                        host "--" "sh" "-c" command)
-                  " ")
-       " || " ssh))))
-
 (defun omp-ide-zmx--remote-attach-command (host name marker)
-  "Build an interactive terminal command adopting existing session NAME on HOST."
+  "Build an interactive SSH command adopting existing session NAME on HOST."
   (omp-ide-zmx--validate-host host)
   (omp-ide-zmx--validate-name name)
-  (omp-ide-zmx--terminal-command
-   host (omp-ide-zmx--client-command
-         (omp-ide-zmx--attach-args name) marker)))
+  (mapconcat #'omp-ide-zmx--quote
+             (append '("ssh" "-t") omp-ide-zmx--ssh-options
+                     (list host (omp-ide-zmx--client-command
+                                 (omp-ide-zmx--attach-args name) marker)))
+             " "))
 
 (defun omp-ide-zmx--remote-create-command
     (host directory name executable args marker
           &optional shell shell-args environment)
-  "Build an interactive terminal command creating and attaching NAME on HOST."
+  "Build an interactive SSH command creating and attaching NAME on HOST."
   (omp-ide-zmx--validate-host host)
   (unless (omp-ide-zmx--valid-directory-p directory)
     (user-error "Remote project directory must be absolute path text"))
@@ -906,9 +862,15 @@ safe because `zmx attach' adopts a session that mosh already made."
   (let ((command
          (omp-ide-zmx--client-command
           (append (list "attach" name executable) args) marker directory)))
-    (omp-ide-zmx--terminal-command
-     host (omp-ide-zmx--login-command
-           command shell shell-args environment))))
+    (mapconcat
+     #'omp-ide-zmx--quote
+     (append
+      '("ssh" "-t")
+      omp-ide-zmx--ssh-options
+      (list host
+            (omp-ide-zmx--login-command
+             command shell shell-args environment)))
+     " ")))
 
 (defun omp-ide-zmx-wrap-command (name &optional cmd)
   "Return a shell command attaching to zmx session NAME.
