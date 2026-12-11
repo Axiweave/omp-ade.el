@@ -238,3 +238,7 @@ Task: T022-T025 in ~/.spacemacs.d-30
   - All test Sessions and the test Master are stopped, and `/tmp/oi-check` is gone on both hosts.
 - T051: the Session `cci-omp-claude-code-ide-el-BA0Gn3` no longer exists. The two links under `~/.omp/agent/` are removed, and their targets stay. `/tmp/omp-names.pl` did not exist.
 - Found in the live checks: a generated Session ID started with `claude-` (`omp-ide.el`, two `format` calls), and the manager showed it when two Sessions shared a directory. The prefix is now `session-` (`session-remote-HOST-` for a remote Session). A new Session got the ID `session-oi-check-20261212-005013-9L3WJ6`.
+
+## Phase 9: Convergence
+
+- [ ] T052 Change the three texts that still call a Session of any Agent a "Claude session": the docstring of `omp-ide--get-session-buffer` in `omp-ide.el`, and the two `README.org` lines about the focus fallback and the live Session registry. Keep the Claude-specific MCP texts per FR-002, FR-004 (partial)
