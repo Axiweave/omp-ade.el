@@ -336,11 +336,15 @@ the target window is already visible."
   "Whether to switch to a Session after Emacs attaches it on request.
 When an Oh My Pi Session announces a Sibling Session it spawned, or
 `claude-code-ide-adopt-session' names a Session, Emacs attaches it.
-When non-nil, Emacs then switches the current frame to it.  When
-nil, the selected window keeps its buffer.  The Master Session rules
-in `claude-code-ide--spawn-switch-p' come first: a Worker Session and a
+When non-nil, Emacs then switches the current frame to it, but only
+while a manager sidebar is visible there.  The attach is asynchronous,
+and a switch rebuilds the frame's layout, so without the sidebar the
+frame shows other work, such as another perspective.  When nil, the
+selected window keeps its buffer.  The Master Session rules in
+`claude-code-ide--spawn-switch-p' come first: a Worker Session and a
 Session that the Master Session spawned never get the focus, and the
-master that `claude-code-ide-master' opens always does."
+master that `claude-code-ide-master' opens always shows, in a side
+window when no manager sidebar is visible."
   :type 'boolean
   :group 'claude-code-ide)
 
@@ -2808,7 +2812,10 @@ HOST that ENTRY came from.  The first rule that matches wins:
    `master', so an unattached master counts too.
 2. The Master Session that `claude-code-ide-master' waits for gets the
    focus once.  This clears `claude-code-ide--master-open-pending'.
-3. Otherwise, follow `claude-code-ide-switch-on-spawn'."
+3. Otherwise, follow `claude-code-ide-switch-on-spawn', but only while
+   a manager sidebar is visible in the selected frame.  The attach ends
+   asynchronously, and a switch rebuilds the frame's layout, so without
+   the sidebar it would replace unrelated windows."
   (cond
    ((equal (claude-code-ide--zmx-label entry "cci-origin") "master") nil)
    ((when-let* ((parent (claude-code-ide--zmx-label entry "cci-parent")))
@@ -2822,12 +2829,16 @@ HOST that ENTRY came from.  The first rule that matches wins:
    ((equal (cons host name) claude-code-ide--master-open-pending)
     (setq claude-code-ide--master-open-pending nil)
     t)
-   (t claude-code-ide-switch-on-spawn)))
+   (t (and claude-code-ide-switch-on-spawn
+           (claude-code-ide-manager--visible-sidebar-scopes)
+           t))))
 
 (defun claude-code-ide--attach-spawned-entry (host name sessions &optional parent)
   "Attach the entry NAME from SESSIONS, a zmx listing of HOST.
 With PARENT, attach NAME only when its `cci-parent' label is PARENT.
 Then switch to it when `claude-code-ide--spawn-switch-p' allows it.
+Without a visible manager sidebar, show it in a side window instead,
+so the frame's layout stays.
 Log a missing entry or an error instead of signaling."
   (condition-case err
       (if-let* ((entries (seq-filter
@@ -2841,8 +2852,11 @@ Log a missing entry or an error instead of signaling."
             (claude-code-ide--attach-zmx-entries entries)
             (when-let* (((claude-code-ide--spawn-switch-p (car entries) host name sessions))
                         (session (claude-code-ide--live-session-for-target host name)))
-              (claude-code-ide-manager-switch-to-session
-               (claude-code-ide-session-id session))))
+              (if (claude-code-ide-manager--visible-sidebar-scopes)
+                  (claude-code-ide-manager-switch-to-session
+                   (claude-code-ide-session-id session))
+                (claude-code-ide--display-buffer-in-side-window
+                 (claude-code-ide-session-buffer session)))))
         (claude-code-ide-log "Spawned session %s is not an unattached zmx session%s"
                              name (if parent (format " with parent %s" parent) "")))
     (error

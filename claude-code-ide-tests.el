@@ -23823,11 +23823,13 @@ Positions are a random permutation, because every real Session gets its own orde
 
 (defmacro claude-code-ide-tests--with-spawn-adoption (&rest body)
   "Run BODY with isolated targets and stubbed Session creation and switch.
-BODY sees CREATED, the (HOST NAME) of each created Session, and
-SWITCHED, the Session keys passed to the manager switch."
+BODY sees CREATED, the (HOST NAME) of each created Session,
+SWITCHED, the Session keys passed to the manager switch, SHOWN, the
+buffers shown in a side window, and SIDEBAR, the visible manager
+sidebar scopes (one by default; set nil to hide)."
   (declare (indent 0))
   `(claude-code-ide-tests--with-remote-targets
-     (let (created switched)
+     (let (created switched shown (sidebar (list '(:type global))))
        (cl-letf (((symbol-function 'claude-code-ide-zmx--ensure) #'ignore)
                  ((symbol-function 'claude-code-ide--create-session)
                   (lambda (directory _ _ name &optional host &rest _)
@@ -23837,8 +23839,12 @@ SWITCHED, the Session keys passed to the manager switch."
                                     :directory directory :cli-type 'omp)))
                       (claude-code-ide--put-session session)
                       session)))
+                 ((symbol-function 'claude-code-ide-manager--visible-sidebar-scopes)
+                  (lambda () sidebar))
                  ((symbol-function 'claude-code-ide-manager-switch-to-session)
-                  (lambda (key &rest _) (push key switched))))
+                  (lambda (key &rest _) (push key switched)))
+                 ((symbol-function 'claude-code-ide--display-buffer-in-side-window)
+                  (lambda (buffer) (push buffer shown) nil)))
          ,@body))))
 
 (ert-deftest claude-code-ide-test-adopt-spawned-session-attaches-only-named-entry ()
@@ -24508,8 +24514,9 @@ They are in no group, and a saved and restored item keeps the mark."
 (ert-deftest claude-code-ide-test-spawn-switch-rule-property ()
   "The switch at attach follows the rule table for every combination.
 Rule 1: a Worker of the master, or a child that a live master spawned,
-never switches.  Rule 2: the pending master pair switches once and
-clears.  Rule 3: the option decides."
+never switches.  Rule 2: the pending master pair shows once and
+clears: a switch with a visible manager sidebar, a side window without
+one.  Rule 3: the option decides, and only with a visible sidebar."
   (let ((name "cci-omp-w-wwwwww")
         (parent-name "cci-omp-p-pppppp"))
     (dolist (host '(nil "host-a"))
@@ -24519,60 +24526,63 @@ clears.  Rule 3: the option decides."
         (dolist (parent '(none live-master live-plain listed-master listed-plain))
           (dolist (pending '(none same other))
             (dolist (option '(t nil))
-              (ert-info ((format "host %s origin %s parent %s pending %s option %s"
-                                 host origin parent pending option))
-                (claude-code-ide-tests--with-spawn-adoption
-                  (let* ((claude-code-ide-switch-on-spawn option)
-                         (pair (pcase pending
-                                 ('none nil)
-                                 ('same (cons host name))
-                                 ('other (cons host "cci-omp-m-mmmmmm"))))
-                         (claude-code-ide--master-open-pending pair)
-                         (window (selected-window))
-                         (buffer (window-buffer (selected-window)))
-                         (line (concat "name=" name "\tpid=2\tstart_dir=/srv/w\tcmd=omp"
-                                       (if (stringp origin)
-                                           (concat "\tcci-origin="
-                                                   (claude-code-ide-tests--label origin))
-                                         "")
-                                       (if (eq parent 'none)
-                                           ""
-                                         (concat "\tcci-parent="
-                                                 (claude-code-ide-tests--label parent-name)))))
-                         (parent-line (concat "name=" parent-name "\tpid=3\tstart_dir=/srv/p\tcmd=omp"
-                                              (if (eq parent 'listed-master)
-                                                  (concat "\tcci-role="
-                                                          (claude-code-ide-tests--label "master"))
-                                                "")))
-                         (lines (if (memq parent '(listed-master listed-plain))
-                                    (list parent-line line)
-                                  (list line)))
-                         (blocked (or (equal origin "master")
-                                      (memq parent '(live-master listed-master))))
-                         ;; The table of contracts/emacs-master.md "Switch rule".
-                         (expected (cond (blocked nil)
-                                         ((eq pending 'same) t)
-                                         (t option))))
-                    (when (memq parent '(live-master live-plain))
-                      (claude-code-ide--put-session
-                       (claude-code-ide-session-create
-                        :id parent-name :zmx-name parent-name :host host
-                        :directory "/srv/p" :cli-type 'omp
-                        :master (eq parent 'live-master))))
-                    (if host
-                        (progn
-                          (claude-code-ide--adopt-spawned-session host name)
-                          (reply (mapconcat (lambda (l) (concat l "\n")) lines "")))
-                      (cl-letf (((symbol-function 'claude-code-ide-zmx-list-sessions)
-                                 (lambda () (mapcar #'claude-code-ide-zmx--parse-list-line lines))))
-                        (claude-code-ide--adopt-spawned-session nil name)))
-                    (should (equal created (list (list host name))))
-                    (should (equal switched (and expected (list name))))
-                    (should (equal claude-code-ide--master-open-pending
-                                   (and (not (and (eq pending 'same) (not blocked)))
-                                        pair)))
-                    (should (eq (selected-window) window))
-                    (should (eq (window-buffer window) buffer))))))))))))
+              (dolist (visible '(t nil))
+                (ert-info ((format "host %s origin %s parent %s pending %s option %s sidebar %s"
+                                   host origin parent pending option visible))
+                  (claude-code-ide-tests--with-spawn-adoption
+                    (let* ((claude-code-ide-switch-on-spawn option)
+                           (pair (pcase pending
+                                   ('none nil)
+                                   ('same (cons host name))
+                                   ('other (cons host "cci-omp-m-mmmmmm"))))
+                           (claude-code-ide--master-open-pending pair)
+                           (window (selected-window))
+                           (buffer (window-buffer (selected-window)))
+                           (line (concat "name=" name "\tpid=2\tstart_dir=/srv/w\tcmd=omp"
+                                         (if (stringp origin)
+                                             (concat "\tcci-origin="
+                                                     (claude-code-ide-tests--label origin))
+                                           "")
+                                         (if (eq parent 'none)
+                                             ""
+                                           (concat "\tcci-parent="
+                                                   (claude-code-ide-tests--label parent-name)))))
+                           (parent-line (concat "name=" parent-name "\tpid=3\tstart_dir=/srv/p\tcmd=omp"
+                                                (if (eq parent 'listed-master)
+                                                    (concat "\tcci-role="
+                                                            (claude-code-ide-tests--label "master"))
+                                                  "")))
+                           (lines (if (memq parent '(listed-master listed-plain))
+                                      (list parent-line line)
+                                    (list line)))
+                           (blocked (or (equal origin "master")
+                                        (memq parent '(live-master listed-master))))
+                           ;; The table of contracts/emacs-master.md "Switch rule".
+                           (expected (cond (blocked nil)
+                                           ((eq pending 'same) t)
+                                           (t (and option visible)))))
+                      (unless visible (setq sidebar nil))
+                      (when (memq parent '(live-master live-plain))
+                        (claude-code-ide--put-session
+                         (claude-code-ide-session-create
+                          :id parent-name :zmx-name parent-name :host host
+                          :directory "/srv/p" :cli-type 'omp
+                          :master (eq parent 'live-master))))
+                      (if host
+                          (progn
+                            (claude-code-ide--adopt-spawned-session host name)
+                            (reply (mapconcat (lambda (l) (concat l "\n")) lines "")))
+                        (cl-letf (((symbol-function 'claude-code-ide-zmx-list-sessions)
+                                   (lambda () (mapcar #'claude-code-ide-zmx--parse-list-line lines))))
+                          (claude-code-ide--adopt-spawned-session nil name)))
+                      (should (equal created (list (list host name))))
+                      (should (equal switched (and expected visible (list name))))
+                      (should (= (length shown) (if (and expected (not visible)) 1 0)))
+                      (should (equal claude-code-ide--master-open-pending
+                                     (and (not (and (eq pending 'same) (not blocked)))
+                                          pair)))
+                      (should (eq (selected-window) window))
+                      (should (eq (window-buffer window) buffer)))))))))))))
 
 (defmacro claude-code-ide-tests--with-master (&rest body)
   "Run BODY with the Intake and the spawn adoption mocked for the master.

@@ -131,7 +131,9 @@ A remote parent must be on a host in =claude-code-ide-remote-hosts=.
 Emacs writes one log line and attaches nothing when the name is not listed, has another parent, is already attached, or runs an unknown command.
 
 When =claude-code-ide-switch-on-spawn= is non-nil (the default), Emacs switches to the new Session.
-Set it to nil to keep the selected window.
+It switches only while a manager sidebar is visible in the selected frame.
+The attach ends later, and a first switch rebuilds the layout, so a frame that shows other work (another perspective, for example) keeps its windows.
+Set the option to nil to keep the selected window always.
 
 Type =/despawn= in the parent to end one of its children.
 omp shows one confirmation that names the child, then kills its zmx session.
@@ -157,7 +159,7 @@ The command returns at once and prints one symbol:
 - =skipped=: the Session is already live in Emacs, Emacs is already attaching it, or this command attached it before in this Emacs.
 - =refused=: the host or the name is not accepted. Emacs shows one message that names the refused value and the Session.
 
-=claude-code-ide-switch-on-spawn= decides whether Emacs switches to the attached Session.
+=claude-code-ide-switch-on-spawn= decides whether Emacs switches to the attached Session, and only while a manager sidebar is visible.
 
 ** Pull from a Session Intake
 

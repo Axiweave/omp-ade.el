@@ -8,11 +8,13 @@
 |---|---|---|
 | 1 | `ENTRY` has label `cci-origin` with value `master`, or label `cci-parent` names a Master Session on `HOST`: a live master Session, or an entry of the same zmx listing with label `cci-role` = `master` | nil: no switch, no window change |
 | 2 | `(HOST . NAME)` is equal to `claude-code-ide--master-open-pending` | t, and the variable becomes nil |
-| 3 | otherwise | `claude-code-ide-switch-on-spawn` |
+| 3 | otherwise | `claude-code-ide-switch-on-spawn`, and only while a manager sidebar is visible in the selected frame (`claude-code-ide-manager--visible-sidebar-scopes`) |
+
+The attach ends asynchronously, and a switch rebuilds the frame's layout. So rule 3 waits for a visible sidebar: without it, the switch would replace the windows of unrelated work, such as another perspective. Rule 2 is the Master Session that the user asked for, so it always shows. With a visible sidebar, `claude-code-ide--attach-spawned-entry` switches to it. Without one, it shows the Session buffer with `claude-code-ide--display-buffer-in-side-window` and keeps the layout.
 
 Label values are base64url. The rule decodes them before it compares.
 
-ERT: the rule table is a property over all combinations of the `cci-origin` label (none, `master`, other), the `cci-parent` parent (none, a live master Session, a live plain Session, a listed-only master entry, a listed-only plain entry), pending (none, the same pair, another pair), and the option (t, nil). The test runs the combinations for a local and for a remote entry, and checks `switched` against the table.
+ERT: the rule table is a property over all combinations of the `cci-origin` label (none, `master`, other), the `cci-parent` parent (none, a live master Session, a live plain Session, a listed-only master entry, a listed-only plain entry), pending (none, the same pair, another pair), the option (t, nil), and the sidebar (visible, hidden). The test runs the combinations for a local and for a remote entry, and checks `switched` and the side-window show against the table.
 
 ## Master mark (FR-004, FR-005)
 
