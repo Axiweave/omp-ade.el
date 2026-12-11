@@ -17,9 +17,9 @@
 
 OMP IDE for Emacs provides project-aware terminal sessions for Oh My Pi, Claude Code, Codex, OpenCode, and Pi, with shared session management, terminal integration, and window workflows. Claude Code additionally has native integration through the Model Context Protocol (MCP), creating a bidirectional bridge between Claude and Emacs that can leverage Emacs features—from LSP and project management to custom Elisp functions.
 
-=omp-ide.el= is a fork of [[https://github.com/manzaltu/claude-code-ide.el][manzaltu/claude-code-ide.el]] and has substantially diverged with a session sidebar/manager, persistent layouts, activity tracking, expanded transient workflows, and Ghostel-only terminal support.
+=omp-ide.el= was originally a fork of [[https://github.com/manzaltu/claude-code-ide.el][manzaltu/claude-code-ide.el]] and has substantially diverged with a session sidebar/manager, persistent layouts, activity tracking, expanded transient workflows, and Ghostel-only terminal support.
 
-** What This Fork Adds
+** What omp-ide.el Adds
 
 - [[*OI Manager][OI Manager]] global and repo-local sidebars, quick slots, and persistent per-session layouts
 - CLI-aware start, continue, and resume workflows for Oh My Pi, Claude Code, Codex, OpenCode, and Pi; see [[*Basic Commands][Basic Commands]]
