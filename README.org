@@ -256,6 +256,8 @@ Configure exact SSH destinations:
 
 The default list is empty. Your SSH configuration owns authentication, ports, jump hosts, and trusted host keys. Prepare these outside Emacs. Remote control requests cannot prompt for passwords or accept new host keys. Each control request has a 30-second deadline.
 
+To use mosh for the Agent terminal on some hosts, set =claude-code-ide-mosh-hosts= to a list of hosts, or to =t= for every host. A mosh error falls back to SSH. mosh drops OSC 7, OSC 51, and APC sequences, so directory follow, editor requests, and spawn announcements do not work on a mosh host. mosh also gives the Agent a dead SSH agent socket. See [[file:docs/remote.org][the remote guide]].
+
 The remote executable is =zmx= from the remote command environment's =PATH=. =claude-code-ide-zmx-program= controls only local zmx. Remote attachment does not require a local zmx or Agent executable.
 
 1. Run =C-u M-x claude-code-ide-attach=.

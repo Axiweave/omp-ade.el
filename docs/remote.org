@@ -47,6 +47,27 @@ Remote control requests use batch authentication and strict host-key checking.
 They cannot ask for passwords or accept a new host key.
 Each control request has a 30-second total deadline and no automatic retry.
 
+** mosh Terminals
+
+The Agent terminal can use mosh instead of SSH.
+List the hosts, or set =t= for every configured host:
+
+#+begin_src emacs-lisp
+(setq claude-code-ide-mosh-hosts '("my-agent-host"))
+#+end_src
+
+The terminal uses SSH when this machine has no =mosh= program.
+When mosh exits with an error, for example when the host has no =mosh-server=, the same terminal runs the SSH command.
+This is safe because =zmx attach= adopts a session that mosh already made.
+A blocked UDP port does not end mosh, so that case does not fall back.
+Control requests always use SSH.
+
+mosh sends screen state, not output bytes.
+mosh 1.4.0 drops OSC 7, OSC 51, and APC sequences, terminal images, and scrollback.
+On a mosh host, directory follow, Oh My Pi editor requests, and spawn announcements do not reach Emacs.
+SSH agent forwarding ends with the setup SSH connection, so =SSH_AUTH_SOCK= names a dead socket.
+zmx tracks =SSH_AUTH_SOCK=, so a mosh attach also gives the dead socket to the Agent, and Git authentication with your local keys fails.
+
 * Attach Existing Agents
 
 Attach one remote Agent:

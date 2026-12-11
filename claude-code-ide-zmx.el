@@ -85,6 +85,26 @@ default to empty lists, without local CLI or MCP settings."
   :type '(alist :key-type string :value-type plist)
   :group 'claude-code-ide)
 
+(defcustom claude-code-ide-mosh-hosts nil
+  "Configured remote hosts whose Agent terminals try mosh before SSH.
+The value is nil, t for every host in `claude-code-ide-remote-hosts',
+or a list of hosts.  The terminal uses SSH when this machine has no
+`mosh' program, and falls back to SSH when mosh exits with an error,
+for example when the host has no mosh-server.  A blocked UDP port
+does not end mosh, so it does not fall back.  Control requests always
+use SSH.
+
+mosh sends screen state, not output bytes.  It drops OSC 7, OSC 51,
+and APC sequences, terminal images, and scrollback.  On a mosh host,
+directory follow, Oh My Pi editor requests, and spawn announcements
+do not reach Emacs.  SSH agent forwarding ends with the setup SSH
+connection, so `SSH_AUTH_SOCK' names a dead socket.  zmx tracks that
+variable, so the attach also gives the dead socket to the Agent."
+  :type '(choice (const :tag "No host" nil)
+                 (const :tag "Every configured host" t)
+                 (repeat string))
+  :group 'claude-code-ide)
+
 (defconst claude-code-ide-zmx--ssh-options
   '("-o" "BatchMode=yes" "-o" "StrictHostKeyChecking=yes"
     "-o" "ConnectTimeout=10" "-o" "ConnectionAttempts=1"
@@ -826,20 +846,44 @@ An unset list uses the stock zmx 0.8.1 defaults."
             args)
     directory)))
 
+(defun claude-code-ide-zmx--terminal-command (host command)
+  "Return a local shell command running remote COMMAND on HOST in a terminal.
+Try mosh first when `claude-code-ide-mosh-hosts' selects HOST and this
+machine has mosh.  A mosh error then runs the SSH command, which is
+safe because `zmx attach' adopts a session that mosh already made."
+  (let ((ssh (mapconcat #'claude-code-ide-zmx--quote
+                        (append '("ssh" "-t") claude-code-ide-zmx--ssh-options
+                                (list host command))
+                        " "))
+        (mosh (and (or (eq claude-code-ide-mosh-hosts t)
+                       (member host claude-code-ide-mosh-hosts))
+                   (executable-find "mosh"))))
+    (if (not mosh)
+        ssh
+      (concat
+       "MOSH_TITLE_NOPREFIX=1 "
+       (mapconcat #'claude-code-ide-zmx--quote
+                  (list mosh
+                        (concat "--ssh="
+                                (mapconcat #'claude-code-ide-zmx--quote
+                                           (cons "ssh" claude-code-ide-zmx--ssh-options)
+                                           " "))
+                        host "--" "sh" "-c" command)
+                  " ")
+       " || " ssh))))
+
 (defun claude-code-ide-zmx--remote-attach-command (host name marker)
-  "Build an interactive SSH command adopting existing session NAME on HOST."
+  "Build an interactive terminal command adopting existing session NAME on HOST."
   (claude-code-ide-zmx--validate-host host)
   (claude-code-ide-zmx--validate-name name)
-  (mapconcat #'claude-code-ide-zmx--quote
-             (append '("ssh" "-t") claude-code-ide-zmx--ssh-options
-                     (list host (claude-code-ide-zmx--client-command
-                                 (claude-code-ide-zmx--attach-args name) marker)))
-             " "))
+  (claude-code-ide-zmx--terminal-command
+   host (claude-code-ide-zmx--client-command
+         (claude-code-ide-zmx--attach-args name) marker)))
 
 (defun claude-code-ide-zmx--remote-create-command
     (host directory name executable args marker
           &optional shell shell-args environment)
-  "Build an interactive SSH command creating and attaching NAME on HOST."
+  "Build an interactive terminal command creating and attaching NAME on HOST."
   (claude-code-ide-zmx--validate-host host)
   (unless (claude-code-ide-zmx--valid-directory-p directory)
     (user-error "Remote project directory must be absolute path text"))
@@ -862,15 +906,9 @@ An unset list uses the stock zmx 0.8.1 defaults."
   (let ((command
          (claude-code-ide-zmx--client-command
           (append (list "attach" name executable) args) marker directory)))
-    (mapconcat
-     #'claude-code-ide-zmx--quote
-     (append
-      '("ssh" "-t")
-      claude-code-ide-zmx--ssh-options
-      (list host
-            (claude-code-ide-zmx--login-command
-             command shell shell-args environment)))
-     " ")))
+    (claude-code-ide-zmx--terminal-command
+     host (claude-code-ide-zmx--login-command
+           command shell shell-args environment))))
 
 (defun claude-code-ide-zmx-wrap-command (name &optional cmd)
   "Return a shell command attaching to zmx session NAME.
