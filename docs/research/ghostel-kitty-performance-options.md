@@ -483,8 +483,8 @@ It removed the advice with `unwind-protect`.
 
 | Existing buffer | Virtual callbacks per redraw | Image payload bytes per redraw |
 | --- | ---: | ---: |
-| `*claude-code[claude-code-ide.el]*` | 12 | 19,090,013 |
-| `*claude-code[claude-code-ide.el]*<2>` | 0 | 0 |
+| `*claude-code[omp-ide.el]*` | 12 | 19,090,013 |
+| `*claude-code[omp-ide.el]*<2>` | 0 | 0 |
 
 Three further consecutive redraws of the first buffer each copied exactly
 19,090,013 image bytes. The string-character allocation counter increased by
@@ -763,7 +763,7 @@ Line numbers describe the inspected source and can move after later edits.
 [emission]: ../../../ghostel/src/kitty_graphics.zig#L15
 [conversion]: ../../../ghostel/src/kitty_graphics.zig#L101
 [scheduling]: ../../../ghostel/lisp/ghostel.el#L4283
-[launch]: ../../claude-code-ide.el#L1830
+[launch]: ../../omp-ide.el#L1830
 [storage]: ../../../ghostel/zig-pkg/ghostty-1.3.2-dev-5UdBC-mtJAXcrDxuFuetC6X66XQXV8hw_7pevfmFcVKL/src/terminal/kitty/graphics_storage.zig#L74
 [c-wrapper]: ../../../ghostel/zig-pkg/ghostty-1.3.2-dev-5UdBC-mtJAXcrDxuFuetC6X66XQXV8hw_7pevfmFcVKL/src/terminal/c/kitty_graphics.zig#L51
 [link-join]: ../../../ghostel/lisp/ghostel-links.el#L334

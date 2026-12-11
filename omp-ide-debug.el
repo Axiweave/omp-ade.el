@@ -1,4 +1,4 @@
-;;; claude-code-ide-debug.el --- Debug logging for Claude Code IDE  -*- lexical-binding: t; -*-
+;;; omp-ide-debug.el --- Debug logging for OMP IDE  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2025 Yoav Orot
 
@@ -23,7 +23,7 @@
 
 ;;; Commentary:
 
-;; This file provides debug logging functionality for Claude Code IDE.
+;; This file provides debug logging functionality for OMP IDE.
 ;; It supports structured logging of WebSocket messages, JSON-RPC
 ;; communication, and general debug information with session context.
 
@@ -34,26 +34,26 @@
 
 ;;; Customization
 
-(defcustom claude-code-ide-debug nil
-  "When non-nil, enable debug logging for Claude Code IDE."
+(defcustom omp-ide-debug nil
+  "When non-nil, enable debug logging for OMP IDE."
   :type 'boolean
-  :group 'claude-code-ide)
+  :group 'omp-ide)
 
-(defcustom claude-code-ide-log-with-context t
+(defcustom omp-ide-log-with-context t
   "When non-nil, include session context in log messages."
   :type 'boolean
-  :group 'claude-code-ide)
+  :group 'omp-ide)
 
-(defcustom claude-code-ide-debug-buffer "*claude-code-ide-debug*"
+(defcustom omp-ide-debug-buffer "*omp-ide-debug*"
   "Buffer name for debug output."
   :type 'string
-  :group 'claude-code-ide)
+  :group 'omp-ide)
 
 ;;; Debug Functions
 
-(defun claude-code-ide--get-session-context ()
+(defun omp-ide--get-session-context ()
   "Get current session context for logging."
-  (if claude-code-ide-log-with-context
+  (if omp-ide-log-with-context
       (format "[%s]" (or (ignore-errors
                            (file-name-nondirectory
                             (directory-file-name
@@ -61,36 +61,36 @@
                          "no-project"))
     ""))
 
-(defmacro claude-code-ide-debug (format-string &rest args)
+(defmacro omp-ide-debug (format-string &rest args)
   "Log debug message with FORMAT-STRING and ARGS if debug is enabled.
 This is a macro to avoid evaluating ARGS when debugging is disabled."
-  `(when claude-code-ide-debug
+  `(when omp-ide-debug
      (let ((message (format ,format-string ,@args))
            (timestamp (format-time-string "%Y-%m-%d %H:%M:%S"))
-           (context (claude-code-ide--get-session-context)))
-       (with-current-buffer (get-buffer-create claude-code-ide-debug-buffer)
+           (context (omp-ide--get-session-context)))
+       (with-current-buffer (get-buffer-create omp-ide-debug-buffer)
          (goto-char (point-max))
          (insert (format "%s %s%s\n" timestamp context message))))))
 
-(defun claude-code-ide-log (format-string &rest args)
+(defun omp-ide-log (format-string &rest args)
   "Log message with FORMAT-STRING and ARGS."
   (let ((message (apply #'format format-string args)))
-    (message "%s %s" (claude-code-ide--get-session-context) message)))
+    (message "%s %s" (omp-ide--get-session-context) message)))
 
 ;;;###autoload
-(defun claude-code-ide-show-debug ()
+(defun omp-ide-show-debug ()
   "Show the debug buffer."
   (interactive)
-  (display-buffer (get-buffer-create claude-code-ide-debug-buffer)))
+  (display-buffer (get-buffer-create omp-ide-debug-buffer)))
 
 ;;;###autoload
-(defun claude-code-ide-clear-debug ()
+(defun omp-ide-clear-debug ()
   "Clear the debug buffer."
   (interactive)
-  (with-current-buffer (get-buffer-create claude-code-ide-debug-buffer)
+  (with-current-buffer (get-buffer-create omp-ide-debug-buffer)
     (erase-buffer)
     (message "Debug buffer cleared")))
 
-(provide 'claude-code-ide-debug)
+(provide 'omp-ide-debug)
 
-;;; claude-code-ide-debug.el ends here
+;;; omp-ide-debug.el ends here

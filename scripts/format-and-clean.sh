@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Combined format and whitespace cleaning for Claude Code IDE
+# Combined format and whitespace cleaning for OMP IDE
 # This avoids file conflicts when both hooks run simultaneously
 
 # Get the script's directory and project root
@@ -27,7 +27,7 @@ process_file() {
 
             emacs -batch -L . --eval "(progn
                 (require 'transient nil t)
-                (require 'claude-code-ide-mcp-server nil t)
+                (require 'omp-ide-mcp-server nil t)
                 (find-file \"$file\")
                 (emacs-lisp-mode)
                 (save-excursion

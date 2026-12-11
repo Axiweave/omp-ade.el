@@ -20,10 +20,10 @@ Prepare these items outside Emacs:
 - For attachment, start the Agent inside an existing zmx Session.
 - Configure SSH authentication, ports, jump hosts, and trusted host keys.
 - Install Ghostel and its required native support.
-- Add each exact SSH destination to =claude-code-ide-remote-hosts=.
+- Add each exact SSH destination to =omp-ide-remote-hosts=.
 
 Remote attachment supports Ghostel only.
-The remote host does not need the Claude Code IDE Emacs package.
+The remote host does not need the OMP IDE Emacs package.
 The local machine does not need a local zmx or Agent executable for remote attachment.
 
 * Configure Hosts
@@ -31,7 +31,7 @@ The local machine does not need a local zmx or Agent executable for remote attac
 List exact SSH destinations:
 
 #+begin_src emacs-lisp
-(setq claude-code-ide-remote-hosts
+(setq omp-ide-remote-hosts
       '("my-agent-host" "user@another-host"))
 #+end_src
 
@@ -53,7 +53,7 @@ The Agent terminal can use mosh instead of SSH.
 List the hosts, or set =t= for every configured host:
 
 #+begin_src emacs-lisp
-(setq claude-code-ide-mosh-hosts '("my-agent-host"))
+(setq omp-ide-mosh-hosts '("my-agent-host"))
 #+end_src
 
 The terminal uses SSH when this machine has no =mosh= program.
@@ -72,7 +72,7 @@ zmx tracks =SSH_AUTH_SOCK=, so a mosh attach also gives the dead socket to the A
 
 Attach one remote Agent:
 
-1. Run =C-u M-x claude-code-ide-attach=.
+1. Run =C-u M-x omp-ide-attach=.
 2. Select a Configured host.
 3. Select an existing zmx Session.
 4. Supply the Agent or remote directory if discovery cannot identify it.
@@ -83,8 +83,8 @@ The package never adds discovered commands or directory text to a remote launch 
 
 Use these commands for more Sessions:
 
-- =C-u M-x claude-code-ide-attach-all= attaches every usable target on one host.
-- =C-u M-x claude-code-ide-attach-select= opens a marked-selection buffer for one host.
+- =C-u M-x omp-ide-attach-all= attaches every usable target on one host.
+- =C-u M-x omp-ide-attach-select= opens a marked-selection buffer for one host.
 
 Bulk attachment skips a target with an unknown Agent command or unusable directory metadata.
 The result names each skipped target.
@@ -146,7 +146,7 @@ It targets one exact Configured host and one absolute remote repository
 path, and it never scans a host for repositories.
 See the [[file:../README.org::*Remote Worktree Management][Remote Worktree
 Management section of the README]] for the manager =W= menu, the
-=claude-code-ide-remote-launch-config= option, and the results-buffer
+=omp-ide-remote-launch-config= option, and the results-buffer
 keys. This section covers the guarantees behind those commands.
 
 The explicit manager open command always asks for a Configured host and a
@@ -207,7 +207,7 @@ Reattachment reuses the same =zmx attach NAME false= guard used by
 
 ** Fresh-Agent Login Environment
 
-An exact host entry in =claude-code-ide-remote-launch-config= can include
+An exact host entry in =omp-ide-remote-launch-config= can include
 =:environment= with its =:shell= and =:shell-args= pair. The environment
 value is an optional list of literal =NAME=VALUE= strings. Names must be
 unique shell variable names. =ZMX_SESSION= and =ZMX_SESSION_PREFIX= are reserved.
@@ -325,7 +325,7 @@ even if another Worktree later uses the same path.
 Remote creation and its Magit-driven follow-on actions need =magit-lane=
 or =magit-worktrunk= loaded, with that backend's binary resolved on the
 selected host.
-Neither backend package requires =claude-code-ide= at load time; a
+Neither backend package requires =omp-ide= at load time; a
 remote-aware backend command reports a missing package instead of
 doing partial work.
 
@@ -343,7 +343,7 @@ or =magit-worktrunk= when =default-directory= names an approved remote Worktree.
 Native Magit move commands use capture before process creation
 or native cleanup, then enter the same admission boundary.
 Native Magit push commands do the same only when
-=claude-code-ide-remote-worktree-capture-native-push= is non-nil.
+=omp-ide-remote-worktree-capture-native-push= is non-nil.
 The default is nil, so Magit pushes natively on every host.
 Capture preserves destination interpretation, force flags, and resolved refspecs.
 Unsupported command shapes fail without execution.
@@ -385,7 +385,7 @@ The manager uses these remote lifecycle keys:
 | =? m= | Refresh cached Git metadata for one Configured host. |
 
 Refreshing a disconnected row never contacts its host.
-Selecting one reattaches it when =claude-code-ide-manager-auto-reattach= is non-nil, the default.
+Selecting one reattaches it when =omp-ide-manager-auto-reattach= is non-nil, the default.
 Startup and layout restoration never reconnect automatically.
 A successful reattach keeps the Session ID, title, order, pin state, and saved layout.
 
@@ -434,9 +434,9 @@ It preserves the client's global and saved configuration.
 Enable Project views for exact hosts:
 
 #+begin_src emacs-lisp
-(setq claude-code-ide-remote-hosts '("my-agent-host")
-      claude-code-ide-remote-project-view-hosts '("my-agent-host")
-      claude-code-ide-remote-project-cleanup-hosts nil)
+(setq omp-ide-remote-hosts '("my-agent-host")
+      omp-ide-remote-project-view-hosts '("my-agent-host")
+      omp-ide-remote-project-cleanup-hosts nil)
 #+end_src
 
 A host must occur in both the access list and the Project-view list.
@@ -462,7 +462,7 @@ An explicit reset supersedes the older request. A stale result cannot control a 
 
 For a Git-based preset, the default provider opens Magit for a Git Worktree.
 It falls back to Dired for a non-Git directory or unavailable Magit.
-The existing =claude-code-ide-manager-status-buffer-function= remains authoritative and receives the RPC-qualified Session directory.
+The existing =omp-ide-manager-status-buffer-function= remains authoritative and receives the RPC-qualified Session directory.
 
 For a Dired preset, preparation opens Dired directly for the exact requested Session directory.
 It never calls the configured Git provider and never substitutes a Magit buffer.
@@ -526,7 +526,7 @@ It does not detach the terminal or close a shared RPC connection.
 Enable cleanup independently for exact hosts:
 
 #+begin_src emacs-lisp
-(setq claude-code-ide-remote-project-cleanup-hosts
+(setq omp-ide-remote-project-cleanup-hosts
       '("my-agent-host"))
 #+end_src
 
@@ -575,7 +575,7 @@ Configure noninteractive credentials and accept the host key before you use remo
 ** The host reports that zmx is missing
 
 Make =zmx= available in the remote command environment's =PATH=.
-The local =claude-code-ide-zmx-program= option does not control the remote executable.
+The local =omp-ide-zmx-program= option does not control the remote executable.
 
 ** Ghostel or its native support is unavailable
 
@@ -613,7 +613,7 @@ An unrelated timer, input event, or eligible process descriptor can wake the mai
 Without an explicit yield, those wakes do not guarantee that a worker acquires the Lisp lock.
 
 In =src/process.c=, =compute_input_wait_mask= excludes descriptors that belong to another thread.
-The former =claude-code-ide-remote-project--call-rpc= advice assigned the shared RPC transport to the worker with =set-process-thread=.
+The former =omp-ide-remote-project--call-rpc= advice assigned the shared RPC transport to the worker with =set-process-thread=.
 That ownership also prevented the transport's response from waking the main loop.
 Unlocking the process alone was insufficient: the main thread could receive the response without letting the waiting worker resume.
 
@@ -630,7 +630,7 @@ The old tests asserted process ownership and mutex serialization rather than use
 
 *** Repair and lifetime rules
 
-On an =ns= build, =claude-code-ide-remote-project-prepare= starts a main-thread timer that calls =thread-yield= every 0.005 seconds.
+On an =ns= build, =omp-ide-remote-project-prepare= starts a main-thread timer that calls =thread-yield= every 0.005 seconds.
 The timer starts before =make-thread= and remains active until that worker exits.
 It must continue after health succeeds, through Magit preparation and any deferred connection cancellation.
 The worker's outer =unwind-protect= cancels the timer.

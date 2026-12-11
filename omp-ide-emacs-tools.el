@@ -1,4 +1,4 @@
-;;; claude-code-ide-emacs-tools.el --- Emacs MCP tools for Claude Code IDE  -*- lexical-binding: t; -*-
+;;; omp-ide-emacs-tools.el --- Emacs MCP tools for OMP IDE  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2025 Yoav Orot
 
@@ -23,14 +23,14 @@
 
 ;;; Commentary:
 
-;; This file provides Emacs-specific MCP tools for Claude Code IDE.
+;; This file provides Emacs-specific MCP tools for OMP IDE.
 ;; These tools expose Emacs functionality such as xref (cross-references)
 ;; and project information to Claude, enabling AI-assisted code navigation
 ;; and understanding within the correct project context.
 
 ;;; Code:
 
-(require 'claude-code-ide-mcp-server)
+(require 'omp-ide-mcp-server)
 (require 'xref)
 (require 'project)
 (require 'cl-lib)
@@ -43,7 +43,7 @@
 
 ;;; Tool Functions
 
-(defun claude-code-ide-mcp--format-xref-item (item)
+(defun omp-ide-mcp--format-xref-item (item)
   "Format xref ITEM as \"FILE:LINE: SUMMARY\".
 A location whose buffer is gone reports line 0, so one bad item does
 not drop the whole result list."
@@ -58,13 +58,13 @@ not drop the whole result list."
     (format "%s:%d: %s"
             (xref-location-group location) line (xref-item-summary item))))
 
-(defun claude-code-ide-mcp-xref-find-references (identifier file-path)
+(defun omp-ide-mcp-xref-find-references (identifier file-path)
   "Find references to IDENTIFIER in the current session's project.
 FILE-PATH specifies which file's buffer context to use for the search.
 This function uses the session context to operate in the correct project."
   (if (not file-path)
       (error "file_path parameter is required. Please specify the file where you want to search for %s" identifier)
-    (claude-code-ide-mcp-server-with-session-context nil
+    (omp-ide-mcp-server-with-session-context nil
       (let ((target-buffer (or (find-buffer-visiting file-path)
                                (find-file-noselect file-path)))
             (identifier-str (format "%s" identifier)))
@@ -75,19 +75,19 @@ This function uses the session context to operate in the correct project."
                     (format "No xref backend available for %s" file-path)
                   (let ((xref-items (xref-backend-references backend identifier-str)))
                     (if xref-items
-                        (mapcar #'claude-code-ide-mcp--format-xref-item xref-items)
+                        (mapcar #'omp-ide-mcp--format-xref-item xref-items)
                       (format "No references found for '%s'" identifier-str)))))
             (error
              (format "Error searching for '%s' in %s: %s"
                      identifier-str file-path (error-message-string err)))))))))
 
-(defun claude-code-ide-mcp-xref-find-apropos (pattern file-path)
+(defun omp-ide-mcp-xref-find-apropos (pattern file-path)
   "Find symbols matching PATTERN across the entire project.
 FILE-PATH specifies which file's buffer context to use for the search.
 This function uses the session context to operate in the correct project."
   (if (not file-path)
       (error "file_path parameter is required. Please specify the file where you want to search for pattern %s" pattern)
-    (claude-code-ide-mcp-server-with-session-context nil
+    (omp-ide-mcp-server-with-session-context nil
       (let ((target-buffer (or (find-buffer-visiting file-path)
                                (find-file-noselect file-path)))
             (pattern-str (format "%s" pattern)))
@@ -107,16 +107,16 @@ This function uses the session context to operate in the correct project."
                  (t
                   (let ((xref-items (xref-backend-apropos backend pattern-str)))
                     (if xref-items
-                        (mapcar #'claude-code-ide-mcp--format-xref-item xref-items)
+                        (mapcar #'omp-ide-mcp--format-xref-item xref-items)
                       (format "No symbols found matching pattern '%s'" pattern-str))))))
             (error
              (format "Error searching for pattern '%s' in %s: %s"
                      pattern-str file-path (error-message-string err)))))))))
 
-(defun claude-code-ide-mcp-project-info ()
+(defun omp-ide-mcp-project-info ()
   "Get information about the current session's project.
 Returns project directory, active buffer, and file count."
-  (let ((context (claude-code-ide-mcp-server-get-session-context)))
+  (let ((context (omp-ide-mcp-server-get-session-context)))
     (if context
         (let ((project-dir (plist-get context :project-dir))
               (buffer (plist-get context :buffer)))
@@ -128,12 +128,12 @@ Returns project directory, active buffer, and file count."
                   (length (project-files (project-current nil project-dir)))))
       "No session context available")))
 
-(defun claude-code-ide-mcp-imenu-list-symbols (file-path)
+(defun omp-ide-mcp-imenu-list-symbols (file-path)
   "List all symbols in FILE-PATH using imenu.
 Returns a list of symbols with their types and positions."
   (if (not file-path)
       (error "file_path parameter is required")
-    (claude-code-ide-mcp-server-with-session-context nil
+    (omp-ide-mcp-server-with-session-context nil
       (condition-case err
           (let ((target-buffer (or (find-buffer-visiting file-path)
                                    (find-file-noselect file-path))))
@@ -188,7 +188,7 @@ Returns a list of symbols with their types and positions."
          (format "Error listing symbols in %s: %s"
                  file-path (error-message-string err)))))))
 
-(defun claude-code-ide-mcp-treesit--format-tree (node level max-depth)
+(defun omp-ide-mcp-treesit--format-tree (node level max-depth)
   "Format NODE and its children as a tree string.
 LEVEL is the current indentation level.
 MAX-DEPTH is the maximum depth to traverse."
@@ -214,11 +214,11 @@ MAX-DEPTH is the maximum depth to traverse."
       (dotimes (i child-count)
         (when-let* ((child (treesit-node-child node i)))
           (setq result (concat result
-                               (claude-code-ide-mcp-treesit--format-tree
+                               (omp-ide-mcp-treesit--format-tree
                                 child (1+ level) max-depth)))))
       result)))
 
-(defun claude-code-ide-mcp--line-column-to-point (line column)
+(defun omp-ide-mcp--line-column-to-point (line column)
   "Convert LINE and COLUMN to point position in current buffer.
 LINE is 1-based, COLUMN is 0-based (Emacs convention)."
   (save-excursion
@@ -227,7 +227,7 @@ LINE is 1-based, COLUMN is 0-based (Emacs convention)."
     (move-to-column column)
     (point)))
 
-(defun claude-code-ide-mcp-treesit-info (file-path &optional line column whole_file include_ancestors include_children)
+(defun omp-ide-mcp-treesit-info (file-path &optional line column whole_file include_ancestors include_children)
   "Get tree-sitter parse tree information for FILE-PATH.
 Optional LINE and COLUMN specify the position (1-based line, 0-based column).
 If WHOLE_FILE is non-nil, show the entire file's syntax tree.
@@ -236,7 +236,7 @@ If INCLUDE_ANCESTORS is non-nil, include parent node hierarchy.
 If INCLUDE_CHILDREN is non-nil, include child nodes."
   (if (not file-path)
       (error "file_path parameter is required")
-    (claude-code-ide-mcp-server-with-session-context nil
+    (omp-ide-mcp-server-with-session-context nil
       (condition-case err
           (if (not (treesit-available-p))
               "Tree-sitter is not available in this Emacs build"
@@ -250,7 +250,7 @@ If INCLUDE_CHILDREN is non-nil, include child nodes."
                     (let* ((root-node (treesit-parser-root-node parser))
                            ;; Determine position from line/column or use current point
                            (pos (cond (whole_file nil)
-                                      (line (claude-code-ide-mcp--line-column-to-point
+                                      (line (omp-ide-mcp--line-column-to-point
                                              line (or column 0)))
                                       ;; Use current point in the target buffer
                                       (t (point))))
@@ -262,7 +262,7 @@ If INCLUDE_CHILDREN is non-nil, include child nodes."
                           "No tree-sitter node found"
                         ;; For full tree, use a different display function
                         (if whole_file
-                            (claude-code-ide-mcp-treesit--format-tree root-node 0 20)
+                            (omp-ide-mcp-treesit--format-tree root-node 0 20)
                           ;; Basic node information for specific position
                           (push (format "Node Type: %s" (treesit-node-type node)) results)
                           (push (format "Range: %d-%d"
@@ -336,15 +336,15 @@ If INCLUDE_CHILDREN is non-nil, include child nodes."
 ;;; Setup Function
 
 ;;;###autoload
-(defun claude-code-ide-emacs-tools-setup ()
-  "Set up Emacs MCP tools for Claude Code IDE."
+(defun omp-ide-emacs-tools-setup ()
+  "Set up Emacs MCP tools for OMP IDE."
   (interactive)
-  (setq claude-code-ide-enable-mcp-server t)
+  (setq omp-ide-enable-mcp-server t)
 
   ;; Register xref tools
-  (claude-code-ide-make-tool
-   :function #'claude-code-ide-mcp-xref-find-references
-   :name "claude-code-ide-mcp-xref-find-references"
+  (omp-ide-make-tool
+   :function #'omp-ide-mcp-xref-find-references
+   :name "omp-ide-mcp-xref-find-references"
    :description "Find where a function, variable, or class is used throughout your codebase. Perfect for understanding code dependencies and impact analysis"
    :args '((:name "identifier"
                   :type string
@@ -353,9 +353,9 @@ If INCLUDE_CHILDREN is non-nil, include child nodes."
                   :type string
                   :description "File path to use as context for the search")))
 
-  (claude-code-ide-make-tool
-   :function #'claude-code-ide-mcp-xref-find-apropos
-   :name "claude-code-ide-mcp-xref-find-apropos"
+  (omp-ide-make-tool
+   :function #'omp-ide-mcp-xref-find-apropos
+   :name "omp-ide-mcp-xref-find-apropos"
    :description "Search for functions, variables, or classes by name pattern across your project. Helps you discover code elements when you know part of the name"
    :args '((:name "pattern"
                   :type string
@@ -365,25 +365,25 @@ If INCLUDE_CHILDREN is non-nil, include child nodes."
                   :description "File path to use as context for the search")))
 
   ;; Register project info tool
-  (claude-code-ide-make-tool
-   :function #'claude-code-ide-mcp-project-info
-   :name "claude-code-ide-mcp-project-info"
+  (omp-ide-make-tool
+   :function #'omp-ide-mcp-project-info
+   :name "omp-ide-mcp-project-info"
    :description "Get quick overview of your current project context including directory, active file, and project size"
    :args nil)
 
   ;; Register imenu tool
-  (claude-code-ide-make-tool
-   :function #'claude-code-ide-mcp-imenu-list-symbols
-   :name "claude-code-ide-mcp-imenu-list-symbols"
+  (omp-ide-make-tool
+   :function #'omp-ide-mcp-imenu-list-symbols
+   :name "omp-ide-mcp-imenu-list-symbols"
    :description "Navigate and explore a file's structure by listing all its functions, classes, and variables with their locations"
    :args '((:name "file_path"
                   :type string
                   :description "Path to the file to analyze for symbols")))
 
   ;; Register tree-sitter tool
-  (claude-code-ide-make-tool
-   :function #'claude-code-ide-mcp-treesit-info
-   :name "claude-code-ide-mcp-treesit-info"
+  (omp-ide-make-tool
+   :function #'omp-ide-mcp-treesit-info
+   :name "omp-ide-mcp-treesit-info"
    :description "Get tree-sitter syntax tree information for a file, including node types, ranges, and hierarchical structure. Useful for understanding code structure and AST analysis"
    :args '((:name "file_path"
                   :type string
@@ -409,5 +409,5 @@ If INCLUDE_CHILDREN is non-nil, include child nodes."
                   :description "Include child nodes"
                   :optional t))))
 
-(provide 'claude-code-ide-emacs-tools)
-;;; claude-code-ide-emacs-tools.el ends here
+(provide 'omp-ide-emacs-tools)
+;;; omp-ide-emacs-tools.el ends here

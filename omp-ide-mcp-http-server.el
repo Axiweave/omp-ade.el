@@ -1,4 +1,4 @@
-;;; claude-code-ide-mcp-http-server.el --- HTTP server for MCP tools  -*- lexical-binding: t; -*-
+;;; omp-ide-mcp-http-server.el --- HTTP server for MCP tools  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2025 Yoav Orot
 
@@ -35,17 +35,17 @@
 (require 'json)
 (require 'cl-lib)
 (require 'url-parse)
-(require 'claude-code-ide-debug)
-(require 'claude-code-ide-mcp-server)
+(require 'omp-ide-debug)
+(require 'omp-ide-mcp-server)
 
-(defvar claude-code-ide-mcp-server--current-session-id)
+(defvar omp-ide-mcp-server--current-session-id)
 
 ;; Require web-server at runtime to avoid batch mode issues
 (unless (featurep 'web-server)
   (condition-case err
       (require 'web-server)
     (error
-     (claude-code-ide-debug "Failed to load web-server package: %s" (error-message-string err)))))
+     (omp-ide-debug "Failed to load web-server package: %s" (error-message-string err)))))
 
 ;; Web-server declarations
 (declare-function ws-process "web-server" (server))
@@ -59,7 +59,7 @@
 
 ;;; Server State
 
-(defvar claude-code-ide-mcp-http-server--server nil
+(defvar omp-ide-mcp-http-server--server nil
   "The web-server instance.")
 
 (define-error 'json-rpc-error "JSON-RPC error")
@@ -67,187 +67,187 @@
 
 ;;; Helper Functions
 
-(defun claude-code-ide-mcp-http-server--extract-session-id-from-path (headers)
+(defun omp-ide-mcp-http-server--extract-session-id-from-path (headers)
   "Extract session ID from URL path in HEADERS.
 The web-server package stores the URL path in headers with the
 HTTP method as the key (e.g., :POST -> \"/mcp/session-id\").
 Returns the session ID or nil if not found."
   (let* ((url (or (cdr (assoc :POST headers))
                   (cdr (assoc :GET headers))))
-         (_ (when url (claude-code-ide-debug "MCP request URL: %s" url))))
+         (_ (when url (omp-ide-debug "MCP request URL: %s" url))))
     ;; Match /mcp/session-id pattern
     (when (and url (string-match "^/mcp/\\([^/?]+\\)" url))
       (match-string 1 url))))
 
 ;;; Public Functions
 
-(defun claude-code-ide-mcp-http-server-start (&optional port)
+(defun omp-ide-mcp-http-server-start (&optional port)
   "Start the MCP HTTP server on PORT.
 If PORT is nil, a random available port is selected.
 Returns a cons cell of (server . port)."
   (unless (featurep 'web-server)
     (error "web-server package is not available"))
-  (claude-code-ide-debug "Attempting to start MCP server on port %s" (or port "auto"))
+  (omp-ide-debug "Attempting to start MCP server on port %s" (or port "auto"))
   (condition-case err
       (let* ((selected-port (or port 0))  ; 0 means auto-select
              (server (ws-start
-                      `(((:GET . "^/mcp\\(/.*\\)?$") . ,#'claude-code-ide-mcp-http-server--handle-get)
-                        ((:POST . "^/mcp\\(/.*\\)?$") . ,#'claude-code-ide-mcp-http-server--handle-post))
+                      `(((:GET . "^/mcp\\(/.*\\)?$") . ,#'omp-ide-mcp-http-server--handle-get)
+                        ((:POST . "^/mcp\\(/.*\\)?$") . ,#'omp-ide-mcp-http-server--handle-post))
                       selected-port
                       nil  ; log buffer
                       :host "127.0.0.1")))  ; local only
-        (setq claude-code-ide-mcp-http-server--server server)
+        (setq omp-ide-mcp-http-server--server server)
         ;; Get the actual port from the server's process
         (let* ((process (ws-process server))
                (actual-port (process-contact process :service)))
-          (claude-code-ide-debug "MCP server started on port %d" actual-port)
+          (omp-ide-debug "MCP server started on port %d" actual-port)
           ;; Set up process sentinel to detect crashes
           (set-process-sentinel process
                                 (lambda (_proc event)
-                                  (claude-code-ide-debug "MCP server process event: %s" event)
+                                  (omp-ide-debug "MCP server process event: %s" event)
                                   (when (string-match-p "\\(exited\\|killed\\|terminated\\)" event)
-                                    (claude-code-ide-debug "MCP server died unexpectedly"))))
+                                    (omp-ide-debug "MCP server died unexpectedly"))))
           (cons server actual-port)))
     (error
-     (claude-code-ide-debug "Failed to start web server: %s" (error-message-string err))
+     (omp-ide-debug "Failed to start web server: %s" (error-message-string err))
      (signal 'error (list (format "Failed to start web server: %s" (error-message-string err)))))))
 
-(defun claude-code-ide-mcp-http-server-stop (server)
+(defun omp-ide-mcp-http-server-stop (server)
   "Stop the MCP HTTP server SERVER."
   (when server
     (ws-stop server)
-    (setq claude-code-ide-mcp-http-server--server nil)))
+    (setq omp-ide-mcp-http-server--server nil)))
 
 ;;; Request Handlers
 
-(defun claude-code-ide-mcp-http-server--handle-get (request)
+(defun omp-ide-mcp-http-server--handle-get (request)
   "Handle GET request to /mcp endpoint for SSE fallback."
   ;; For now, return 404 as we're implementing Streamable HTTP only
   ;; This could be extended to support SSE for backward compatibility
   (let ((process (ws-process request)))
     (ws-send-404 process)))
 
-(defun claude-code-ide-mcp-http-server--handle-post (request)
+(defun omp-ide-mcp-http-server--handle-post (request)
   "Handle POST request to /mcp/* endpoints.
 Extracts session ID from the URL path and processes the request
 with the appropriate session context."
-  (claude-code-ide-debug "MCP server received POST request")
+  (omp-ide-debug "MCP server received POST request")
   (condition-case err
       (let* ((headers (ws-headers request))
              (body (ws-body request))
              ;; Extract session ID from URL path
-             (url-session-id (claude-code-ide-mcp-http-server--extract-session-id-from-path headers))
+             (url-session-id (omp-ide-mcp-http-server--extract-session-id-from-path headers))
              (json-object (json-parse-string body :object-type 'alist))
              (method (alist-get 'method json-object))
              (params (alist-get 'params json-object))
              (id (alist-get 'id json-object)))
 
-        (claude-code-ide-debug "MCP request - method: %s, id: %s, session-id: %s"
-                               method id url-session-id)
+        (omp-ide-debug "MCP request - method: %s, id: %s, session-id: %s"
+                       method id url-session-id)
 
         ;; Check if this is a notification (no id field)
         (if (null id)
             ;; Notifications don't require a response
             (progn
-              (claude-code-ide-debug "Received notification: %s" method)
+              (omp-ide-debug "Received notification: %s" method)
               ;; Still close the connection for HTTP transport
-              (claude-code-ide-mcp-http-server--send-empty-response request))
+              (omp-ide-mcp-http-server--send-empty-response request))
           ;; Process the request with session context
-          (let ((claude-code-ide-mcp-server--current-session-id url-session-id))
+          (let ((omp-ide-mcp-server--current-session-id url-session-id))
             (pcase (condition-case rpc-error
                        (cons 'result
-                             (claude-code-ide-mcp-http-server--dispatch method params))
+                             (omp-ide-mcp-http-server--dispatch method params))
                      ;; DATA is (CODE MESSAGE) from the signaling site.
                      (json-rpc-error (cons 'error (cdr rpc-error))))
               (`(result . ,result)
-               (claude-code-ide-debug "MCP response result computed")
-               (claude-code-ide-mcp-http-server--send-json-response
+               (omp-ide-debug "MCP response result computed")
+               (omp-ide-mcp-http-server--send-json-response
                 request 200
                 `((jsonrpc . "2.0")
                   (id . ,id)
                   (result . ,result)))
-               (claude-code-ide-debug "MCP response sent"))
+               (omp-ide-debug "MCP response sent"))
               (`(error ,code ,message)
-               (claude-code-ide-mcp-http-server--send-json-error
+               (omp-ide-mcp-http-server--send-json-error
                 request id code message))))))
 
     (json-parse-error
-     (claude-code-ide-mcp-http-server--send-json-error
+     (omp-ide-mcp-http-server--send-json-error
       request nil -32700 "Parse error"))
 
     (quit
-     (claude-code-ide-debug "Request cancelled by user (C-<escape>)")
-     (claude-code-ide-mcp-http-server--send-json-error
+     (omp-ide-debug "Request cancelled by user (C-<escape>)")
+     (omp-ide-mcp-http-server--send-json-error
       request nil -32001 "Operation cancelled by user"))
 
     (error
-     (claude-code-ide-debug "Error handling request: %s"
-                            (error-message-string err))
-     (claude-code-ide-mcp-http-server--send-json-error
+     (omp-ide-debug "Error handling request: %s"
+                    (error-message-string err))
+     (omp-ide-mcp-http-server--send-json-error
       request nil -32603 (format "Internal error: %s" (error-message-string err))))))
 
 ;;; MCP Protocol Implementation
 
-(defun claude-code-ide-mcp-http-server--dispatch (method params)
+(defun omp-ide-mcp-http-server--dispatch (method params)
   "Dispatch MCP method calls.
 METHOD is the JSON-RPC method name.
 PARAMS is the parameters alist."
   (pcase method
     ("initialize"
-     (claude-code-ide-mcp-http-server--handle-initialize params))
+     (omp-ide-mcp-http-server--handle-initialize params))
     ("tools/list"
-     (claude-code-ide-mcp-http-server--handle-tools-list params))
+     (omp-ide-mcp-http-server--handle-tools-list params))
     ("tools/call"
-     (claude-code-ide-mcp-http-server--handle-tools-call params))
+     (omp-ide-mcp-http-server--handle-tools-call params))
     (_
      (signal 'json-rpc-error (list -32601 "Method not found")))))
 
-(defun claude-code-ide-mcp-http-server--handle-initialize (_params)
+(defun omp-ide-mcp-http-server--handle-initialize (_params)
   "Handle the initialize method."
   `((protocolVersion . "2024-11-05")
     (capabilities . ((tools . ((listChanged . :json-false)))
                      (logging . ,(make-hash-table :test 'equal))))
-    (serverInfo . ((name . "claude-code-ide-mcp-tools")
+    (serverInfo . ((name . "omp-ide-mcp-tools")
                    (version . "0.1.0")))))
 
-(defun claude-code-ide-mcp-http-server--handle-tools-list (_params)
+(defun omp-ide-mcp-http-server--handle-tools-list (_params)
   "Handle the tools/list method."
   (let ((tools (mapcar (lambda (spec)
-                         (claude-code-ide-mcp-http-server--tool-to-mcp
-                          (claude-code-ide--normalize-tool-spec spec)))
-                       claude-code-ide-mcp-server-tools)))
-    (claude-code-ide-debug "MCP server returning %d tools" (length tools))
+                         (omp-ide-mcp-http-server--tool-to-mcp
+                          (omp-ide--normalize-tool-spec spec)))
+                       omp-ide-mcp-server-tools)))
+    (omp-ide-debug "MCP server returning %d tools" (length tools))
     (dolist (tool tools)
-      (claude-code-ide-debug "  Tool: %s" (alist-get 'name tool)))
+      (omp-ide-debug "  Tool: %s" (alist-get 'name tool)))
     `((tools . ,tools))))
 
-(defun claude-code-ide-mcp-http-server--handle-tools-call (params)
+(defun omp-ide-mcp-http-server--handle-tools-call (params)
   "Handle the tools/call method with PARAMS."
   (let* ((tool-name (alist-get 'name params))
          (tool-args (alist-get 'arguments params))
          ;; Find the tool spec by name, handling both formats
          (tool-spec (cl-find-if
                      (lambda (spec)
-                       (let ((normalized (claude-code-ide--normalize-tool-spec spec)))
+                       (let ((normalized (omp-ide--normalize-tool-spec spec)))
                          (string= (or (plist-get normalized :name)
                                       (symbol-name (plist-get normalized :function)))
                                   tool-name)))
-                     claude-code-ide-mcp-server-tools)))
+                     omp-ide-mcp-server-tools)))
 
     (unless tool-spec
       (signal 'json-rpc-error (list -32602 (format "Unknown tool: %s" tool-name))))
 
     ;; Normalize the tool spec and extract function and args
-    (let* ((normalized (claude-code-ide--normalize-tool-spec tool-spec))
+    (let* ((normalized (omp-ide--normalize-tool-spec tool-spec))
            (tool-function (plist-get normalized :function))
            (arg-specs (plist-get normalized :args))
-           (args (claude-code-ide-mcp-http-server--validate-args tool-args arg-specs)))
+           (args (omp-ide-mcp-http-server--validate-args tool-args arg-specs)))
 
       ;; Call the function
       (condition-case err
           (let ((result (apply tool-function args)))
             `((content . (((type . "text")
-                           (text . ,(claude-code-ide-mcp-http-server--format-result result)))))))
+                           (text . ,(omp-ide-mcp-http-server--format-result result)))))))
         (quit
          `((content . (((type . "text")
                         (text . "Operation cancelled by user"))))))
@@ -257,7 +257,7 @@ PARAMS is the parameters alist."
 
 ;;; Helper Functions
 
-(defun claude-code-ide-mcp-http-server--tool-to-mcp (tool-spec)
+(defun omp-ide-mcp-http-server--tool-to-mcp (tool-spec)
   "Convert TOOL-SPEC to MCP tool format.
 TOOL-SPEC should already be normalized."
   (let* ((name (or (plist-get tool-spec :name)
@@ -267,10 +267,10 @@ TOOL-SPEC should already be normalized."
     `((name . ,name)
       (description . ,description)
       (inputSchema . ((type . "object")
-                      (properties . ,(claude-code-ide-mcp-http-server--args-to-schema args))
-                      (required . ,(claude-code-ide-mcp-http-server--required-args args)))))))
+                      (properties . ,(omp-ide-mcp-http-server--args-to-schema args))
+                      (required . ,(omp-ide-mcp-http-server--required-args args)))))))
 
-(defun claude-code-ide-mcp-http-server--args-to-schema (args)
+(defun omp-ide-mcp-http-server--args-to-schema (args)
   "Convert ARGS list to JSON Schema properties."
   (if args
       (let ((schema '()))
@@ -288,7 +288,7 @@ TOOL-SPEC should already be normalized."
     ;; Return empty hash table for no args (encodes as {} not [])
     (make-hash-table :test 'equal)))
 
-(defun claude-code-ide-mcp-http-server--required-args (args)
+(defun omp-ide-mcp-http-server--required-args (args)
   "Extract required argument names from ARGS."
   (let ((required '()))
     (dolist (arg args)
@@ -298,7 +298,7 @@ TOOL-SPEC should already be normalized."
     ;; Return as a vector (JSON array) to ensure proper encoding
     (vconcat (nreverse required))))
 
-(defun claude-code-ide-mcp-http-server--validate-args (args arg-specs)
+(defun omp-ide-mcp-http-server--validate-args (args arg-specs)
   "Validate and extract ARGS according to ARG-SPECS.
 Returns a list of arguments in the correct order."
   (let ((result '()))
@@ -312,7 +312,7 @@ Returns a list of arguments in the correct order."
                   (list -32602 (format "Missing required argument: %s" name))))
         (push value result)))))
 
-(defun claude-code-ide-mcp-http-server--format-result (result)
+(defun omp-ide-mcp-http-server--format-result (result)
   "Format RESULT for display to Claude."
   (cond
    ((stringp result) result)
@@ -322,7 +322,7 @@ Returns a list of arguments in the correct order."
                result "\n"))
    (t (format "%s" result))))
 
-(defun claude-code-ide-mcp-http-server--send-json-response (request status body)
+(defun omp-ide-mcp-http-server--send-json-response (request status body)
   "Send JSON response to REQUEST with STATUS and BODY."
   (let ((process (ws-process request)))
     (let ((headers (list (cons "Content-Type" "application/json")
@@ -332,7 +332,7 @@ Returns a list of arguments in the correct order."
       ;; Close the connection after sending response
       (throw 'close-connection nil))))
 
-(defun claude-code-ide-mcp-http-server--send-empty-response (request)
+(defun omp-ide-mcp-http-server--send-empty-response (request)
   "Send an empty HTTP 200 response for notifications."
   (let ((process (ws-process request)))
     (ws-response-header process 200
@@ -341,14 +341,14 @@ Returns a list of arguments in the correct order."
     ;; Close the connection
     (throw 'close-connection nil)))
 
-(defun claude-code-ide-mcp-http-server--send-json-error (request id code message)
+(defun omp-ide-mcp-http-server--send-json-error (request id code message)
   "Send JSON-RPC error response."
-  (claude-code-ide-mcp-http-server--send-json-response
+  (omp-ide-mcp-http-server--send-json-response
    request 200
    `((jsonrpc . "2.0")
      (id . ,id)
      (error . ((code . ,code)
                (message . ,message))))))
 
-(provide 'claude-code-ide-mcp-http-server)
-;;; claude-code-ide-mcp-http-server.el ends here
+(provide 'omp-ide-mcp-http-server)
+;;; omp-ide-mcp-http-server.el ends here

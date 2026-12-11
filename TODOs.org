@@ -1,5 +1,5 @@
 :PROPERTIES:
-:CATEGORY: claude-code-ide.el
+:CATEGORY: omp-ide.el
 :END:
 * DONE zmx integration
 https://github.com/ArthurHeymans/emacs-term-sessions
@@ -7,8 +7,8 @@ or self build
 * TODO zmx adopt-through-start renders stale until manual window resize
 Adopting an existing zmx session via the start-time reattach offer shows a
 squashed/stale ghostel buffer; a manual window resize fixes it.
-Direct =claude-code-ide-attach= renders fine; both paths share
-=claude-code-ide--create-session=.
+Direct =omp-ide-attach= renders fine; both paths share
+=omp-ide--create-session=.
 Tried (both insufficient):
 - PTY size jiggle via =set-process-window-size=
 - =ghostel--adjust-size WINDOW t= on a 0.2s timer after display
@@ -55,8 +55,8 @@ CLOSED: [2026-09-08 Tue]
 worktrunk
 https://github.com/lukeed/lane
 Done in [[file:../../specs/002-magit-worktree-launch/quickstart.md][specs/002-magit-worktree-launch/quickstart.md]] of the configuration repository:
-=claude-code-ide-manager-new-worktree= (=w=), =claude-code-ide-worktree-backend=,
-=claude-code-ide-manager-open-directory=.
+=omp-ide-manager-new-worktree= (=w=), =omp-ide-worktree-backend=,
+=omp-ide-manager-open-directory=.
 
 * DONE remote worktree acceptance
 Manager =W= provides remote open, create, and retained results.
@@ -92,7 +92,7 @@ While the remote-project worker waits on the RPC response, =accept-process-outpu
 * TODO Notices from /spawn Sibling Sessions to their parent
 Follow-up to [[file:specs/025-master-session/spec.md][specs/025-master-session]], which leaves this out.
 /spawn Sibling Sessions do not go through the Intake, so the Intake sends no Notice when one finishes a turn.
-The Intake reconcile loop could treat the =cci-parent= zmx label the same as the =notify= origin of a master Launch, and send the parent the same fixed-format Notice (FR-040, FR-043–045).
+The Intake reconcile loop could treat the =oi-parent= zmx label the same as the =notify= origin of a master Launch, and send the parent the same fixed-format Notice (FR-040, FR-043–045).
 
 ** TODO posframe for master session
 quick access; like quick shell.

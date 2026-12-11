@@ -12,27 +12,27 @@ This Emacs package provides project-aware terminal sessions for Claude Code, Cod
 
 **Core files:**
 
-- `claude-code-ide.el` — entry points, CLI dispatch, process tracking, and window workflows
-- `claude-code-ide-session.el` — shared terminal-session setup and interaction
-- `claude-code-ide-session-idle.el` — idle and working-state tracking
-- `claude-code-ide-zmx.el` — optional zmx backend for persistent, reattachable agent sessions
-- `claude-code-ide-intake.el` — optional Session Intake client over `curl`: `claude-code-ide-intake-mode` pulls Launches and attaches them through `claude-code-ide-adopt-session`, `claude-code-ide-master` opens the Master Session, `claude-code-ide-intake-confirm` answers held Launches, and `claude-code-ide-intake-start`/`-stop`/`-restart`/`-log` run the Intake process from `claude-code-ide-intake-command`
-- `claude-code-ide-manager.el` — global and repository-local session sidebars and persisted layouts
-- `claude-code-ide-transient.el` — transient menus
+- `omp-ide.el` — entry points, CLI dispatch, process tracking, and window workflows
+- `omp-ide-session.el` — shared terminal-session setup and interaction
+- `omp-ide-session-idle.el` — idle and working-state tracking
+- `omp-ide-zmx.el` — optional zmx backend for persistent, reattachable agent sessions
+- `omp-ide-intake.el` — optional Session Intake client over `curl`: `omp-ide-intake-mode` pulls Launches and attaches them through `omp-ide-adopt-session`, `omp-ide-master` opens the Master Session, `omp-ide-intake-confirm` answers held Launches, and `omp-ide-intake-start`/`-stop`/`-restart`/`-log` run the Intake process from `omp-ide-intake-command`
+- `omp-ide-manager.el` — global and repository-local session sidebars and persisted layouts
+- `omp-ide-transient.el` — transient menus
 
 **Claude Code MCP files:**
 
-- `claude-code-ide-mcp.el` — WebSocket server, JSON-RPC handling, and MCP session state
-- `claude-code-ide-mcp-handlers.el` — file, diff, diagnostics, and editor-state tools
-- `claude-code-ide-mcp-server.el` — MCP tools server framework
-- `claude-code-ide-mcp-http-server.el` — HTTP transport
-- `claude-code-ide-emacs-tools.el` — xref, project, tree-sitter, and Imenu tools
-- `claude-code-ide-diagnostics.el` — Flycheck and Flymake integration
+- `omp-ide-mcp.el` — WebSocket server, JSON-RPC handling, and MCP session state
+- `omp-ide-mcp-handlers.el` — file, diff, diagnostics, and editor-state tools
+- `omp-ide-mcp-server.el` — MCP tools server framework
+- `omp-ide-mcp-http-server.el` — HTTP transport
+- `omp-ide-emacs-tools.el` — xref, project, tree-sitter, and Imenu tools
+- `omp-ide-diagnostics.el` — Flycheck and Flymake integration
 
 **Development files:**
 
-- `claude-code-ide-debug.el` — debug logging
-- `claude-code-ide-tests.el` — ERT test suite and dependency mocks
+- `omp-ide-debug.el` — debug logging
+- `omp-ide-tests.el` — ERT test suite and dependency mocks
 - `scripts/compile-and-test.sh` — byte compilation and full test suite
 - `scripts/format-and-clean.sh` — formatting and whitespace cleanup
 
@@ -47,7 +47,7 @@ Run the full verification suite with:
 Run ERT directly when needed:
 
 ```bash
-emacs -batch -L . -l ert -l claude-code-ide-tests.el -f ert-run-tests-batch-and-exit
+emacs -batch -L . -l ert -l omp-ide-tests.el -f ert-run-tests-batch-and-exit
 ```
 
 Add tests for new logic. Mock optional dependencies such as Ghostel and WebSocket so tests can run in batch mode without those packages.
