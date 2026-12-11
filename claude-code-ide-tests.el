@@ -28043,7 +28043,8 @@ result arrives never has that result applied to the row now at its key."
 (ert-deftest claude-code-ide-test-remote-project-view-skips-narrow-agent-window ()
   "A narrow Agent window skips the companion with a non-nil result.
 The result must be non-nil so a switch does not start a second prepare
-that meets the same width.  An existing view window is not refused."
+that meets the same width.  Every switch replays the view, so the skip
+logs nothing.  An existing view window is not refused."
   (save-window-excursion
     (let ((claude-code-ide-remote-hosts '("host-a"))
           (claude-code-ide-remote-project-view-hosts '("host-a"))
@@ -28052,7 +28053,7 @@ that meets the same width.  An existing view window is not refused."
           (claude-code-ide-manager--current-session-key "session-a")
           (terminal (generate-new-buffer " *remote-narrow-terminal*"))
           (view (generate-new-buffer " *remote-narrow-view*"))
-          recorded)
+          recorded messages)
       (unwind-protect
           (cl-letf (((symbol-function 'claude-code-ide-manager--session-host)
                      (lambda (_session-id) "host-a"))
@@ -28061,7 +28062,9 @@ that meets the same width.  An existing view window is not refused."
                     ((symbol-function 'claude-code-ide-manager--session-buffer)
                      (lambda (_session-id) terminal))
                     ((symbol-function 'claude-code-ide-remote-project-record-display)
-                     (lambda (&rest args) (setq recorded args))))
+                     (lambda (&rest args) (setq recorded args)))
+                    ((symbol-function 'message)
+                     (lambda (&rest args) (push args messages))))
             (delete-other-windows)
             (set-window-buffer (selected-window) terminal)
             (claude-code-ide-remote-project--intent-for "session-a" "host-a" terminal)
@@ -28070,11 +28073,14 @@ that meets the same width.  An existing view window is not refused."
             (let* ((window (selected-window))
                    (claude-code-ide-manager-companion-min-width
                     (1+ (window-total-width window))))
-              (should (eq 'skipped
-                          (claude-code-ide-manager--display-remote-project-view
-                           "session-a" terminal (selected-frame) view)))
+              ;; Two switches to the Session replay the view twice.
+              (dotimes (_ 2)
+                (should (eq 'skipped
+                            (claude-code-ide-manager--display-remote-project-view
+                             "session-a" terminal (selected-frame) view))))
               (should (equal (window-list) (list window)))
               (should-not recorded)
+              (should-not messages)
               ;; A view already on screen is adopted, whatever the width.
               (set-window-buffer (split-window window nil 'right) view)
               (should (eq t (claude-code-ide-manager--display-remote-project-view
@@ -28084,6 +28090,53 @@ that meets the same width.  An existing view window is not refused."
                 (when (buffer-live-p buffer)
                   (kill-buffer buffer)))
               (list terminal view))))))
+
+(ert-deftest claude-code-ide-test-remote-project-shell-skip-notes-once ()
+  "A narrow Agent window names a skipped companion shell once.
+Every switch to the Session replays the shell, so later skips are silent."
+  (save-window-excursion
+    (let ((claude-code-ide-remote-hosts '("host-a"))
+          (claude-code-ide-remote-project-view-hosts '("host-a"))
+          (claude-code-ide-remote-project--intents (make-hash-table :test #'equal))
+          (claude-code-ide-manager--layouts (make-hash-table :test #'equal))
+          (claude-code-ide-manager--current-session-key "session-a")
+          (terminal (generate-new-buffer " *remote-shell-terminal*"))
+          (shell (generate-new-buffer " *remote-shell-companion*"))
+          messages)
+      (unwind-protect
+          (cl-letf (((symbol-function 'claude-code-ide-manager--session-host)
+                     (lambda (_session-id) "host-a"))
+                    ((symbol-function 'claude-code-ide-manager--session-directory)
+                     (lambda (_) "/work/"))
+                    ((symbol-function 'claude-code-ide-manager--session-buffer)
+                     (lambda (_session-id) terminal))
+                    ((symbol-function 'claude-code-ide-session--companion-shell-live-p)
+                     (lambda (buffer) (eq buffer shell)))
+                    ((symbol-function 'message)
+                     (lambda (&rest args) (push args messages))))
+            (delete-other-windows)
+            (set-window-buffer (selected-window) terminal)
+            (claude-code-ide-remote-project--intent-for "session-a" "host-a" terminal)
+            (claude-code-ide-manager--set-remote-project-frame-intent
+             "session-a" terminal nil nil nil
+             (list :preset 'shell-left :companion-kind 'shell :companion-side 'left
+                   :directory "/work/" :allow-create t
+                   :epoch (or (frame-parameter
+                               nil 'claude-code-ide-manager-remote-project-epoch)
+                              0)))
+            (let ((claude-code-ide-manager-companion-min-width
+                   (1+ (window-total-width (selected-window)))))
+              (dotimes (_ 2)
+                (should (eq 'skipped
+                            (claude-code-ide-manager--display-remote-project-view
+                             "session-a" terminal (selected-frame) shell))))
+              (should (equal (length messages) 1))
+              (should (string-match-p "ordinary shell remains"
+                                      (apply #'format (car messages))))))
+        (mapc (lambda (buffer)
+                (when (buffer-live-p buffer)
+                  (kill-buffer buffer)))
+              (list terminal shell))))))
 
 (ert-deftest claude-code-ide-test-remote-project-completion-admission-is-frame-local ()
   "Completion uses the target frame's Session and attachment intent."

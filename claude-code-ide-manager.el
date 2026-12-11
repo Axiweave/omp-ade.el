@@ -204,6 +204,10 @@ and opens no Magit, Dired, or shell companion.  Nil always splits."
       (>= (window-total-width window)
           claude-code-ide-manager-companion-min-width)))
 
+(defvar-local claude-code-ide-manager--narrow-shell-noted nil
+  "Non-nil once a narrow Agent window skipped this companion shell.
+The skip names the shell once.  Later switches replay it silently.")
+
 (defconst claude-code-ide-manager--layout-presets
   '((magit-left git left) (magit-right git right)
     (shell-left shell left) (shell-right shell right)
@@ -5273,12 +5277,17 @@ preparing the view again would meet the same width."
                   (terminal-window (get-buffer-window attachment frame))
                   ((not (claude-code-ide-manager--companion-fits-p terminal-window))))
             (progn
-              (message "Agent window narrower than %d columns: no companion shown%s"
-                       claude-code-ide-manager-companion-min-width
-                       (if (and shell-p (buffer-live-p view-buffer))
-                           (format ". The ordinary shell remains in %s"
-                                   (buffer-name view-buffer))
-                         ""))
+              ;; Every switch to the Session replays a surviving view or
+              ;; shell, so a skipped view stays silent.  A skipped shell is
+              ;; otherwise hidden, so name it once per shell buffer.
+              (when (and shell-p
+                         (not (buffer-local-value
+                               'claude-code-ide-manager--narrow-shell-noted view-buffer)))
+                (with-current-buffer view-buffer
+                  (setq claude-code-ide-manager--narrow-shell-noted t))
+                (message "Agent window narrower than %d columns. The ordinary shell remains in %s"
+                         claude-code-ide-manager-companion-min-width
+                         (buffer-name view-buffer)))
               (setq displayed 'skipped))
           (condition-case err
               (let ((view-window
