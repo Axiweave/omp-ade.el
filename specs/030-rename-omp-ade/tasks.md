@@ -57,4 +57,24 @@ In Oh My Pi the rules ran only on the 23 files that the earlier rename changed. 
 
 ## Cutover
 
-The results go below when the cutover is complete.
+Emacs stopped at 01:08:31. A throwaway script did the steps below and wrote a log.
+
+| Step | Result |
+|---|---|
+| Backup of saved state | Copied to a temporary directory. The `backup-ts-saves` directory of the layouts was not copied. |
+| Intake tool | `~/agents/omp-ade-intake`, `~/.config/oa-intake`, `~/.local/state/oa-intake`, and the link `~/.bun/bin/oa` exist. The configuration names `omp-ade.el` and `oa-intake`. |
+| Saved Emacs state | The `persist` file is `omp-ade-manager--persisted-state` and equals the backup except for the name. `savehist`, `custom.el`, the Projectile bookmarks, and the layouts use the new names. |
+| Agent data | The memory key and the two session keys use `omp-ade.el`. The two links to the old keys failed (`ln` read the leading `-` as an option). The old work Session ended and wrote no new data under an old key. |
+| Submodule | Parent commit `475a424` moves the submodule to `site-lisp/omp-ade.el`. The `.git` file, `core.worktree`, and both remote addresses use the new name. |
+| Pushes | The package (GitHub and Gitea), the Intake tool, dotfiles, the parent, `magit-lane`, and `magit-worktrunk`. |
+
+Two old names stayed in caches that the script did not edit: a Projectile frecency key, now changed in the live Emacs, and a transient history key of the removed `omp-ide-menu`.
+
+### Live checks after the restart
+
+- `(featurep 'omp-ade)` is `t`. `(apropos-internal "omp-ide")` is `nil`. The manager loads the saved state.
+- A local start makes the zmx session `oa-omp-oa-smoke-XRBeUv`. A remote start on `ramhorn` makes `oa-omp-tmp-4JFZWG`.
+- A fork from the manager reaches the Agent. The Agent refuses it because the new session has no saved conversation.
+- `omp-ade-session-send-control-g` opens the prompt file in this Emacs for the local session, and as `/rpc:ramhorn:/tmp/omp-editor-*.omp.md` for the remote session.
+- `oa list` and `oa projects` answer. The Intake tool has no `status` command.
+- Not run: `/spawn`, `omp-ade-master`, and an Intake launch. Each one starts Agent work.
