@@ -5,7 +5,6 @@
 #+KEYWORDS: emacs, omp, oh-my-pi, claude, ai, code-assistant
 #+OPTIONS: toc:t num:nil
 
-[[https://github.com/axiweave/omp-ade.el/actions/workflows/test.yml][file:https://github.com/axiweave/omp-ade.el/workflows/CI/badge.svg]]
 [[https://www.gnu.org/software/emacs/][file:https://img.shields.io/badge/GNU%20Emacs-28--30-blueviolet.svg]]
 [[https://www.gnu.org/licenses/gpl-3.0][file:https://img.shields.io/badge/License-GPL%20v3-blue.svg]]
 
@@ -15,7 +14,7 @@
 
 * Overview
 
-OMP ADE for Emacs provides project-aware terminal sessions for Oh My Pi, Claude Code, Codex, OpenCode, and Pi, with shared session management, terminal integration, and window workflows. Claude Code additionally has native integration through the Model Context Protocol (MCP), creating a bidirectional bridge between Claude and Emacs that can leverage Emacs features—from LSP and project management to custom Elisp functions.
+OMP ADE for Emacs provides project-aware terminal sessions for Oh My Pi, Claude Code, Codex, OpenCode, and Pi, with shared session management, terminal integration, and window workflows. Oh My Pi is the main Agent and the only one that is checked actively.
 
 =omp-ade.el= was originally a fork of [[https://github.com/manzaltu/claude-code-ide.el][manzaltu/claude-code-ide.el]]. It has substantially diverged into an agentic development environment (ADE): a workspace to run and supervise several coding agents at once, with a session sidebar/manager, persistent layouts, activity tracking, worktree and remote-host Sessions, expanded transient workflows, and Ghostel-only terminal support.
 
@@ -34,55 +33,7 @@ OMP ADE for Emacs provides project-aware terminal sessions for Oh My Pi, Claude 
 - Terminal integration with full color support using =ghostel=
 - Image-aware =s-v= / =H-v= paste for local Oh My Pi, Claude Code, and Codex, plus the verified remote OMP route
 - CLI-specific start, continue, and resume commands for Oh My Pi, Claude Code, Codex, OpenCode, and Pi
-- Claude Code MCP protocol implementation for IDE integration
-- Tool support for file operations, editor state, and workspace info
-- Extensible MCP tools server for accessing Emacs commands (xrefs, tree-sitter, project info, e.g.)
-- Diagnostic integration with Flycheck and Flymake
-- Advanced diff view with ediff integration (modify suggestions before applying)
-- Tab-bar support for proper context switching
-- Selection and buffer tracking for better context awareness
-
-** Emacs Tool Integration
-
-This package enables Claude Code to leverage the full power of Emacs through MCP tools integration. Claude can directly access and utilize Emacs capabilities including:
-
-- *Language Server Protocol (LSP)* integration through xref commands for intelligent code navigation (eglot, lsp-mode and others)
-- *Tree-sitter* for syntax tree analysis and understanding code structure at the AST level
-- *Imenu* for structured symbol listing and navigation within files
-- *Project* integration for project-aware operations
-- *Any Emacs command or function* can be exposed as an MCP tool, allowing Claude to:
-  - Perform project-wide searches and refactoring
-  - Access specialized modes and their features
-  - Execute custom Elisp functions tailored to your workflow
-
-This deep integration means Claude Code understands your project context and can leverage Emacs' extensive ecosystem to provide more intelligent and context-aware assistance.
-
-** Screenshots
-
-*** Active File Awareness
-#+CAPTION: Claude Code automatically knows which file you're currently viewing in Emacs
-#+html: <img src="https://github.com/manzaltu/claude-code-ide.el/blob/25053b5f1b8123eed5c3f00e8b3e9687ee33391d/screenshots/file.png">
-#+html: <p align="center"><i>Claude Code automatically knows which file you're currently viewing in Emacs</i></p>
-
-*** Code Selection Context
-#+CAPTION: Claude Code can access and work with selected text in your buffers
-#+html: <img src="https://github.com/manzaltu/claude-code-ide.el/blob/25053b5f1b8123eed5c3f00e8b3e9687ee33391d/screenshots/selection.png">
-#+html: <p align="center"><i>Claude Code can access and work with selected text in your buffers</i></p>
-
-*** Advanced Diff View with Diagnostics
-#+CAPTION: Integrated ediff view for code changes, with Claude Code able to directly access diagnostic data (errors, warnings, etc.) from opened files
-#+html: <img src="https://github.com/manzaltu/claude-code-ide.el/blob/25053b5f1b8123eed5c3f00e8b3e9687ee33391d/screenshots/ediff_diag.png">
-#+html: <p align="center"><i>Integrated ediff view for code changes, with Claude Code able to directly access diagnostic data (errors, warnings, etc.) from opened files</i></p>
-
-*** Automatic Text Mentions
-#+CAPTION: Automatically mention and reference selected text in Claude conversations
-#+html: <img src="https://github.com/manzaltu/claude-code-ide.el/blob/25053b5f1b8123eed5c3f00e8b3e9687ee33391d/screenshots/mentions.png">
-#+html: <p align="center"><i>Automatically mention and reference selected text in Claude conversations</i></p>
-
-*** Session Restoration
-#+CAPTION: Resume previous Claude Code conversations with the --resume flag
-#+html: <img src="https://github.com/manzaltu/claude-code-ide.el/blob/25053b5f1b8123eed5c3f00e8b3e9687ee33391d/screenshots/restore.png">
-#+html: <p align="center"><i>Resume previous Claude Code conversations with the --resume flag</i></p>
+- Oh My Pi selection sync and Session state through the shared SSE server (=omp-ade-enable-ide-integration=)
 
 * Installation
 
@@ -92,9 +43,9 @@ This deep integration means Claude Code understands your project context and can
 - A supported coding-agent CLI installed and available in PATH: Oh My Pi (=omp=, the Agent this package is checked against), Claude Code (=claude=, the default value of =omp-ade-cli-path=), Codex (=codex=), OpenCode (=opencode=), or Pi (=pi=)
 - =ghostel= package (for terminal support)
 
-** Installing Claude Code CLI
+** Installing an Agent CLI
 
-Follow the installation instructions at [[https://docs.anthropic.com/en/docs/claude-code][Claude Code Documentation]].
+Install Oh My Pi from [[https://github.com/Axiweave/oh-my-pi][Axiweave/oh-my-pi]]. Some features need this fork and not upstream omp. The other supported CLIs work as plain terminal Sessions.
 
 ** Installing the Emacs Package
 
@@ -105,9 +56,7 @@ To install using =emacs-version= >= 30 and =use-package= with the =vc= binding:
 #+begin_src elisp
 (use-package omp-ade
   :vc (:url "https://github.com/axiweave/omp-ade.el" :rev :newest)
-  :bind ("C-c C-'" . omp-ade-menu) ; Set your favorite keybinding
-  :config
-  (omp-ade-emacs-tools-setup)) ; Optionally enable Emacs MCP tools
+  :bind ("C-c C-'" . omp-ade-menu)) ; Set your favorite keybinding
 #+end_src
 
 To install using =use-package= and [[https://github.com/raxod502/straight.el][straight.el]]:
@@ -115,9 +64,7 @@ To install using =use-package= and [[https://github.com/raxod502/straight.el][st
 #+begin_src emacs-lisp
 (use-package omp-ade
   :straight (:type git :host github :repo "axiweave/omp-ade.el")
-  :bind ("C-c C-'" . omp-ade-menu) ; Set your favorite keybinding
-  :config
-  (omp-ade-emacs-tools-setup)) ; Optionally enable Emacs MCP tools
+  :bind ("C-c C-'" . omp-ade-menu)) ; Set your favorite keybinding
 #+end_src
 
 *** Doom Emacs
@@ -132,9 +79,7 @@ In =packages.el=:
 In =config.el=:
 #+begin_src emacs-lisp
 (use-package! omp-ade
-  :bind ("C-c C-'" . omp-ade-menu) ; Set your favorite keybinding
-  :config
-  (omp-ade-emacs-tools-setup)) ; Optionally enable Emacs MCP tools
+  :bind ("C-c C-'" . omp-ade-menu)) ; Set your favorite keybinding
 #+end_src
 
 After saving the above, run: =doom sync= in the terminal.
@@ -150,13 +95,12 @@ With a =C-u= prefix, launch suffixes =s/S=, =d/D=, =c/C=, and =r/R= prompt for =
 | Command                                     | Description                                      |
 |---------------------------------------------+--------------------------------------------------|
 | =M-x omp-ade-menu=                          | Open transient menu with all OMP ADE commands    |
-| =M-x omp-ade-emacs-tools-setup=             | Set up built-in MCP tools (e.g. xref, project)   |
 | =M-x omp-ade=                               | Start a Session for the current project          |
-| =M-x omp-ade-send-prompt=                   | Send prompt to Claude from minibuffer input      |
+| =M-x omp-ade-send-prompt=                   | Send a prompt to the Session from the minibuffer |
 | =M-x omp-ade-continue=                      | Continue most recent conversation in directory   |
 | =M-x omp-ade-resume=                        | Resume a Session with previous conversation      |
 | =M-x omp-ade-stop=                          | Stop the Session of the current project          |
-| =M-x omp-ade-switch-to-buffer=              | Switch to project's Claude buffer                |
+| =M-x omp-ade-switch-to-buffer=              | Switch to the Session buffer of the project      |
 | =M-x omp-ade-list-sessions=                 | List all active Sessions and switch              |
 | =M-x omp-ade-manager-toggle-sidebar=        | Toggle the default OA Manager sidebar            |
 | =M-x omp-ade-manager-toggle-global-sidebar= | Toggle the global OA Manager sidebar             |
@@ -166,12 +110,12 @@ With a =C-u= prefix, launch suffixes =s/S=, =d/D=, =c/C=, and =r/R= prompt for =
 | =M-x omp-ade-manager-focus-repo=            | Focus the repo-local OA Manager sidebar          |
 | =M-x omp-ade-manager-refresh=               | Refresh the OA Manager live session list         |
 | =M-x omp-ade-check-status=                  | Check if the Agent CLI is installed and working  |
-| =M-x omp-ade-insert-at-mentioned=           | Send selected text to Claude prompt              |
-| =M-x omp-ade-send-escape=                   | Send escape key to Claude terminal               |
+| =M-x omp-ade-insert-at-mentioned=           | Send selected text to the Session prompt         |
+| =M-x omp-ade-send-escape=                   | Send escape key to the Session terminal          |
 | =M-x omp-ade-insert-newline=                | Insert newline (LF for omp, \ + Enter otherwise) |
 | =M-x omp-ade-toggle=                        | Toggle visibility of Session window              |
-| =M-x omp-ade-toggle-recent=                 | Toggle most recent Claude window globally        |
-| =M-x omp-ade-show-debug=                    | Show the debug buffer with WebSocket messages    |
+| =M-x omp-ade-toggle-recent=                 | Toggle the most recent Session window globally   |
+| =M-x omp-ade-show-debug=                    | Show the debug buffer                            |
 | =M-x omp-ade-clear-debug=                   | Clear the debug buffer                           |
 
 *** Current-File References
@@ -206,8 +150,8 @@ You can run multiple Sessions simultaneously for different projects. Use =omp-ad
 ** Window Management
 
 - Running =omp-ade= when a session is already active will toggle the window visibility
-- The window can be closed with standard Emacs window commands (=C-x 0=) without stopping Claude
-- Use =omp-ade-toggle-recent= to toggle the most recent Claude window from anywhere, regardless of your current project context. This is useful when you're outside a project directory but want to quickly hide/show Claude
+- The window can be closed with standard Emacs window commands (=C-x 0=) without stopping the Agent
+- Use =omp-ade-toggle-recent= to toggle the most recent Session window from anywhere, regardless of your current project context. This is useful when you're outside a project directory but want to quickly hide/show the Session
 
 ** Persistent Sessions with zmx
 
@@ -423,7 +367,7 @@ Remote Magit supplies the supported remove, move, merge, push, and prune actions
 Backend commands and native Magit move capture use the same protected operation boundary.
 Native Magit push capture uses it only when =omp-ade-remote-worktree-capture-native-push= is non-nil (default nil); otherwise Magit pushes natively.
 Native capture preserves selected force flags, destination interpretation, and resolved publication refs before execution.
-See [[file:../magit-lane/README.org][magit-lane]] and [[file:../magit-worktrunk/README.org][magit-worktrunk]] for each backend's operation table and prerequisites.
+See the READMEs of =magit-lane= and =magit-worktrunk= for each backend's operation table and prerequisites.
 Lane refuses movement because it owns a fixed tree location.
 No backend moves a Worktree between hosts.
 
@@ -817,25 +761,6 @@ Manager-specific options:
 | ~omp-ade-manager-layout-preset~ | Layout preset for new and explicitly reset layouts | ~magit-left~ |
 | ~omp-ade-manager-status-buffer-function~ | Custom content provider used by =magit-left= and =magit-right= | ~omp-ade-manager-magit-status-buffer~ |
 
-** Diff Viewing with Ediff
-
-When =omp-ade-use-ide-diff= is enabled (default), Claude's code suggestions are displayed using Emacs' powerful =ediff= interface. This provides two key advantages:
-
-1. *Visual diff comparison* - See exactly what Claude wants to change with side-by-side or unified diff views
-2. *Interactive editing* - You can modify Claude's suggestions before applying them
-
-*** How to use ediff:
-
-1. When Claude suggests code changes, =ediff= opens automatically
-2. The ediff control buffer becomes active (a small window with ediff commands)
-3. Buffer A shows the current code, Buffer B shows Claude's suggestion
-4. You can modify Buffer B to refine Claude's proposed changes
-5. Press =q= in the ediff control buffer to quit
-6. When prompted, choose whether to accept the changes (=y= or =n=)
-7. If you accept (=y=), any changes from Buffer B will be sent back to Claude to be applied on the original file
-
-This allows you to refine Claude's suggestions before they're applied, ensuring the final code meets your exact requirements.
-
 ** Configuration
 
 *** Configuration Variables
@@ -853,20 +778,12 @@ This allows you to refine Claude's suggestions before they're applied, ensuring 
 | ~omp-ade-log-with-context~              | Include session context in log messages     | ~t~                                    |
 | ~omp-ade-debug-buffer~                  | Buffer name for debug output                | ~"*omp-ade-debug*"~              |
 | ~omp-ade-use-side-window~               | Use side window vs regular buffer           | ~t~                                    |
-| ~omp-ade-window-side~                   | Side for Claude window                      | ~'right~                               |
+| ~omp-ade-window-side~                   | Side for the Session window                 | ~'right~                               |
 | ~omp-ade-window-width~                  | Width for side windows (left/right)         | ~90~                                   |
 | ~omp-ade-window-height~                 | Height for side windows (top/bottom)        | ~20~                                   |
-| ~omp-ade-focus-on-open~                 | Focus Claude window when opened             | ~t~                                    |
-| ~omp-ade-focus-claude-after-ediff~      | Focus Claude window after opening ediff     | ~t~                                    |
-| ~omp-ade-show-claude-window-in-ediff~   | Show Claude window during ediff             | ~t~                                    |
-| ~omp-ade-enable-ide-integration~        | Connect new local sessions to Emacs as an IDE (WebSocket/SSE server) | ~t~ |
-| ~omp-ade-use-ide-diff~                  | Use IDE diff viewer instead of terminal     | ~t~                                    |
-| ~omp-ade-switch-tab-on-ediff~           | Switch to Claude's tab when opening ediff   | ~t~                                    |
-| ~omp-ade-system-prompt~                 | Custom system prompt to append              | ~nil~                                  |
-| ~omp-ade-enable-mcp-server~             | Enable MCP tools server                     | ~nil~                                  |
-| ~omp-ade-mcp-server-port~               | Port for MCP tools server                   | ~nil~ (auto-select)                    |
-| ~omp-ade-mcp-server-tools~              | Alist of exposed Emacs functions            | ~nil~                                  |
-| ~omp-ade-diagnostics-backend~           | Diagnostics backend (auto/flycheck/flymake) | ~'auto~                                |
+| ~omp-ade-focus-on-open~                 | Focus the Session window when opened        | ~t~                                    |
+| ~omp-ade-enable-ide-integration~        | Start the shared SSE server that Oh My Pi uses for selection sync and Session state | ~t~ |
+| ~omp-ade-system-prompt~                 | Custom system prompt to append (Claude Code) | ~nil~                                 |
 | ~omp-ade-prevent-reflow-glitch~         | Prevent terminal reflow glitch (bug #1422)  | ~t~                                    |
 | ~omp-ade-switch-on-spawn~               | Switch to a Session after Emacs attaches it on request | ~t~ |
 | ~omp-ade-intake-url~                    | Session Intake base URL; ~nil~ turns pull off | ~nil~ |
@@ -933,28 +850,19 @@ The package owns session buffer setup and idle monitoring. Your configuration ca
 Session buffers open in a side window by default. You can customize the placement:
 
 #+begin_src emacs-lisp
-;; Open Claude on the left side
+;; Open Sessions on the left side
 (setq omp-ade-window-side 'left)
 
-;; Open Claude at the bottom with custom height
+;; Open Sessions at the bottom with custom height
 (setq omp-ade-window-side 'bottom
       omp-ade-window-height 30)
 
-;; Open Claude on the right with custom width
+;; Open Sessions on the right with custom width
 (setq omp-ade-window-side 'right
       omp-ade-window-width 100)
 
-;; Don't automatically focus the Claude window
+;; Don't automatically focus the Session window
 (setq omp-ade-focus-on-open nil)
-
-;; Keep focus on ediff control window when opening diffs
-(setq omp-ade-focus-claude-after-ediff nil)
-
-;; Hide Claude window during ediff for more screen space
-(setq omp-ade-show-claude-window-in-ediff nil)
-
-;; Disable IDE diff viewer to show diffs in terminal instead
-(setq omp-ade-use-ide-diff nil)
 #+end_src
 
 Or, if you'd prefer to use a regular window:
@@ -1041,19 +949,6 @@ OMP ADE includes a temporary workaround for a known Claude Code bug ([[https://g
 
 The workaround will be removed once the upstream bug is fixed.
 
-*** Diagnostics Configuration
-
-OMP ADE supports both Flycheck and Flymake for code diagnostics. By default, it will automatically detect which one is active:
-
-#+begin_src emacs-lisp
-;; Let Claude Code automatically detect the active diagnostics backend
-(setq omp-ade-diagnostics-backend 'auto) ; default
-
-;; Or force a specific backend
-(setq omp-ade-diagnostics-backend 'flycheck)
-(setq omp-ade-diagnostics-backend 'flymake)
-#+end_src
-
 *** Custom Buffer Naming
 
 You can customize how Session buffers are named:
@@ -1062,8 +957,8 @@ You can customize how Session buffers are named:
 (setq omp-ade-buffer-name-function
       (lambda (directory)
         (if directory
-            (format "*Claude:%s*" (file-name-nondirectory (directory-file-name directory)))
-          "*Claude:Global*")))
+            (format "*agent:%s*" (file-name-nondirectory (directory-file-name directory)))
+          "*agent:global*")))
 #+end_src
 
 *** Custom CLI Flags
@@ -1080,11 +975,11 @@ You can pass additional flags to the Agent CLI:
 ;; Flags are added to all Sessions
 #+end_src
 
-Note: These flags are appended to the Claude command after any built-in flags like =-d= (debug) or =-r= (resume).
+Note: These flags are appended to the Agent command after any built-in flags like =-c= (continue) or =-r= (resume).
 
 *** Custom System Prompt
 
-You can append a custom system prompt to Claude's default prompt, allowing you to customize Claude's behavior for specific projects or contexts:
+You can append a custom system prompt to the default prompt of Claude Code, allowing you to customize its behavior for specific projects or contexts:
 
 #+begin_src emacs-lisp
 ;; Set a custom system prompt
@@ -1097,35 +992,17 @@ You can append a custom system prompt to Claude's default prompt, allowing you t
 ;; Set via the transient menu: M-x omp-ade-menu → Configuration → Set system prompt
 #+end_src
 
-When set, this adds the =--append-system-prompt= flag to the Claude command. Set to =nil= to disable (default).
+When set, this adds the =--append-system-prompt= flag to the Claude Code command. Set to =nil= to disable (default).
 
 *** Debugging
 
-**** Claude CLI Debug Mode
-
-To enable debug mode for Claude Code CLI (passes the =-d= flag):
-
-#+begin_src emacs-lisp
-(setq omp-ade-cli-debug t)
-#+end_src
-
-**** Emacs Debug Logging
-
-To enable debug logging within Emacs (logs WebSocket messages and JSON-RPC communication):
+To log the messages of the SSE server in Emacs:
 
 #+begin_src emacs-lisp
 (setq omp-ade-debug t)
 #+end_src
 
-Then view debug logs with:
-- =M-x omp-ade-show-debug= - Show the debug buffer
-- =M-x omp-ade-clear-debug= - Clear the debug buffer
-
-The debug buffer shows:
-- WebSocket connection events
-- All JSON-RPC messages (requests/responses)
-- Error messages and diagnostics
-- General debug information with session context
+Then use =M-x omp-ade-show-debug= to show the debug buffer and =M-x omp-ade-clear-debug= to clear it.
 
 ** Multiple Sessions on One Project
 
@@ -1148,84 +1025,6 @@ M-x omp-ade
 
 Each worktree is treated as a separate project by =project.el=, allowing you to have independent Sessions with their own buffers (e.g., =*omp[myproject]*= and =*omp[myproject-worktree]*=).
 
-** Emacs MCP Tools
-
-OMP ADE includes built-in MCP tools that expose Emacs functionality to Claude, enabling powerful code navigation and analysis capabilities:
-
-*** Built-in Tools
-
-- =xref-find-references= - Find all references to a symbol throughout the project
-- =xref-find-apropos= - Find symbols matching a pattern across the entire project
-- =treesit-info= - Get tree-sitter syntax tree information for deep code structure analysis
-- =imenu-list-symbols= - List all symbols (functions, classes, variables) in a file using imenu
-- =project-info= - Get information about the current project (directory, files, etc.)
-
-*** Enabling MCP Tools
-
-To enable these tools, add to your configuration:
-
-#+begin_src emacs-lisp
-;; Set up the built-in Emacs tools
-(omp-ade-emacs-tools-setup)
-#+end_src
-
-Once enabled, Claude can use these tools to navigate your codebase. For example:
-- "Find the definition of function foo"
-- "Show me all places where this variable is used"
-- "What type of AST node is under the cursor?"
-- "Analyze the parse tree of this entire file"
-- "List all functions and variables in this file"
-- "How many files are in this project?"
-
-** Creating Custom MCP Tools
-
-You can expose your own Emacs functions to Claude through the MCP tools system. This allows Claude to interact with specialized Emacs features, custom commands, or domain-specific functionality.
-
-*** Tool Definition Format
-
-Define tools using the =omp-ade-make-tool= function:
-
-#+begin_src emacs-lisp
-(omp-ade-make-tool
- :function #'function-name     ; The Emacs function to call
- :name "tool_name"             ; Name for Claude to use (snake_case recommended)
- :description "..."            ; Human-readable description
- :args '((:name "param1"       ; List of argument specifications
-          :type string         ; Type: string, number, integer, boolean, etc.
-          :description "..."   ; What this parameter does
-          :optional t)))       ; Optional parameters marked with :optional t
-#+end_src
-
-Available argument types: =string=, =number=, =integer=, =boolean=, =array=, =object=, =null=
-
-*** Context-Aware Tool Example
-
-#+begin_src emacs-lisp
-;; Define a context-aware function that operates in the session's project
-(defun my-project-grep (pattern)
-  "Search for PATTERN in the current session's project."
-  (omp-ade-mcp-server-with-session-context nil
-    ;; This executes with the session's project directory as default-directory
-    (let* ((project-dir default-directory)
-           (results (shell-command-to-string
-                    (format "rg -n '%s' %s" pattern project-dir))))
-      results)))
-
-;; Define and register the tool (automatically added to omp-ade-mcp-server-tools)
-(omp-ade-make-tool
- :function #'my-project-grep
- :name "my_project_grep"
- :description "Search for pattern in project files"
- :args '((:name "pattern"
-          :type string
-          :description "Pattern to search for")))
-
-;; Enable Emacs tool MCP server
-(omp-ade-emacs-tools-setup)
-#+end_src
-
-The =omp-ade-mcp-server-with-session-context= macro ensures your tool executes in the correct project context.
-
 * License
 
 This project is licensed under the GNU General Public License v3.0 or later. See the LICENSE file for details.
@@ -1236,6 +1035,6 @@ Claude® is a registered trademark of Anthropic, PBC. Claude Code is an applicat
 
 * Related Projects
 
-- [[https://docs.anthropic.com/en/docs/claude-code][Claude Code CLI]]
-- [[https://github.com/anthropics/claude-code][Claude Code VS Code Extension]]
-- [[https://github.com/coder/claudecode.nvim][claudecode.nvim]] - Neovim integration
+- [[https://github.com/manzaltu/claude-code-ide.el][claude-code-ide.el]] - the origin of this fork
+- [[https://github.com/Axiweave/oh-my-pi][Axiweave/oh-my-pi]] - the Oh My Pi fork that this package is checked against
+- [[https://github.com/neurosnap/zmx][zmx]] - persistent terminal sessions
