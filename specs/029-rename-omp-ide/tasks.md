@@ -242,3 +242,11 @@ Task: T022-T025 in ~/.spacemacs.d-30
 ## Phase 9: Convergence
 
 - [x] T052 Change the three texts that still call a Session of any Agent a "Claude session": the docstring of `omp-ide--get-session-buffer` in `omp-ide.el`, and the two `README.org` lines about the focus fallback and the live Session registry. Keep the Claude-specific MCP texts per FR-002, FR-004 (partial)
+
+## Phase 10: Convergence
+
+- [X] T053 In a fresh Emacs after the omp-ade cutover, run `/spawn <request>` in a local Session, `M-x omp-ade-master`, and one `oa launch omp-ade.el` from the Intake tool. Check that `zmx list` shows `oa-` names and `oa-state`, `oa-parent`, and `oa-role=master` labels, and that the manager attaches each one. Then stop each test Session per SC-005, US1/AC4, FR-018 (partial)
+  - Spawn: `/spawn` in `oa-omp-oa-t053-MBX5wB` made `oa-omp-oa-t053-zr4nq0` with `oa-parent`, `oa-state=idle`, and `oa-turn=1`. Emacs attached it as `*omp[oa-t053]*<2>`.
+  - Master: `(omp-ade-master)` made `oa-omp-dispatch-yb29cf` with `oa-role=master`, `oa-launch`, and `oa-state`. The manager showed it under the `Master` heading.
+  - Intake: `oa launch omp-ade.el --main` made `oa-omp-omp-ade-el-7lsor3` with `oa-launch`, `oa-origin`, and `oa-state`. Emacs attached it.
+  - The test Sessions and Launches are stopped, and `/tmp/oa-t053` is gone.
