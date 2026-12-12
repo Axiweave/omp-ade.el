@@ -4,8 +4,12 @@ Each change goes through the [spec-kit](https://github.com/github/spec-kit) work
 
 ## Setup
 
-1. Install the `specify` CLI: `uv tool install specify-cli --from git+https://github.com/github/spec-kit.git`.
-2. In the repository root, install the spec-kit commands for your agent: `specify init --here --integration <agent>` (for example `omp`).
+This repository uses spec-kit v0.16.5 (`speckit_version` in `.specify/init-options.json`). Other versions write different commands.
+
+1. Install the `specify` CLI at that version: `uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v0.16.5`.
+2. Do not run `specify init` here. It can overwrite the customized constitution and templates under `.specify/`.
+3. For Oh My Pi, run `specify integration upgrade omp`. It writes the ignored `.omp/commands/`. It also changes only the `installed_at` time in `.specify/integrations/omp.manifest.json`. Discard that change with `git checkout .specify/integrations/omp.manifest.json`.
+4. For another agent, run `specify integration install <agent>` (for example `claude`). Do not commit the files it adds or changes.
 
 ## Workflow
 
