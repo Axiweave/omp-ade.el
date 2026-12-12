@@ -1025,6 +1025,10 @@ M-x omp-ade
 
 Each worktree is treated as a separate project by =project.el=, allowing you to have independent Sessions with their own buffers (e.g., =*omp[myproject]*= and =*omp[myproject-worktree]*=).
 
+* Contributing
+
+Each change goes through the spec-kit workflow. See [[file:CONTRIBUTING.md][CONTRIBUTING.md]] for the setup and the steps.
+
 * License
 
 This project is licensed under the GNU General Public License v3.0 or later. See the LICENSE file for details.
