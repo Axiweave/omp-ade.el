@@ -770,7 +770,7 @@ When you switch from one managed session to another:
 2. If the target session already has a saved layout, that layout is restored
 3. Otherwise the manager builds the configured =omp-ade-manager-layout-preset= (see [[*OA Manager][OA Manager]] for the six preset values)
 4. Focus returns to the last selected window for that session when possible
-5. If the previous focused window no longer exists, focus falls back to the Claude session buffer
+5. If the previous focused window no longer exists, focus falls back to the Session buffer
 
 If the target session buffer is gone by the time you switch, the manager refreshes itself and aborts cleanly instead of leaving stale sidebar state behind.
 
@@ -786,7 +786,7 @@ Both cases show reset guidance. Press =R= with a shell preset to start a replace
 
 *** Persistence
 
-The manager persists its own metadata with =persist.el=. This is separate from the live Claude session registry.
+The manager persists its own metadata with =persist.el=. This is separate from the live Session registry.
 
 When persistence is enabled, the manager remembers:
 

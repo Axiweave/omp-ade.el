@@ -241,4 +241,4 @@ Task: T022-T025 in ~/.spacemacs.d-30
 
 ## Phase 9: Convergence
 
-- [ ] T052 Change the three texts that still call a Session of any Agent a "Claude session": the docstring of `omp-ide--get-session-buffer` in `omp-ide.el`, and the two `README.org` lines about the focus fallback and the live Session registry. Keep the Claude-specific MCP texts per FR-002, FR-004 (partial)
+- [x] T052 Change the three texts that still call a Session of any Agent a "Claude session": the docstring of `omp-ide--get-session-buffer` in `omp-ide.el`, and the two `README.org` lines about the focus fallback and the live Session registry. Keep the Claude-specific MCP texts per FR-002, FR-004 (partial)

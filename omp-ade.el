@@ -1038,7 +1038,7 @@ If DIRECTORY is not provided, use the current working directory."
            (or directory (omp-ade--get-working-directory))))
 
 (defun omp-ade--get-session-buffer (&optional directory)
-  "Return the Claude session buffer for DIRECTORY or the attached session."
+  "Return the Session buffer for DIRECTORY or the attached session."
   (let ((attached-directory (or directory
                                 (when-let* ((session (omp-ade-mcp--get-current-session)))
                                   (omp-ade-mcp-session-project-dir session))))
